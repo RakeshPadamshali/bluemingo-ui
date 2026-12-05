@@ -251,7 +251,7 @@ window.UI = (function(){
 var U = UI, $ = U.$, B = U.badge, n0 = U.n0, esc = U.esc;
 var BL = {"mill": "BRM", "block": "Block 2 \u2014 RO 32 \u00b7 304L", "po": "PO-88012/10-B", "sched": "Schedule 7 v2", "psn": "QDQA06_311 r2", "assigned": 240, "overrun": 1, "charged": 186}, Q = [[5, "B031138", "2627-01171", 1262, "CHARGED", "10:12"], [6, "B031139", "2627-01171", 1259, "CHARGED", "10:27"], [7, "B031141", "2627-01172", 1258, "QUEUED", ""], [8, "B031143", "2627-01173", 1261, "QUEUED", ""], [9, "B031140", "2627-01172", 1260, "QUEUED", ""], [10, "B031177", "2627-01173", 1259, "QUEUED", ""], [11, "B031144", "2627-01173", 1257, "QUEUED", ""], [12, "B031145", "2627-01173", 1263, "QUEUED", ""]], OTHER = {"B031150": ["NOT_IN_SEQUENCE", "not in today's released sequence (block 2) \u2014 the planner swaps it in PPC and releases again; there is no swap at the furnace", "cleared"], "B031188": ["NOT_CLEARED", "not cleared by Quality \u2014 usage decision pending for heat 2627-01180", "cleared"], "B030871": ["NOT_AT_THIS_MILL", "not at this mill \u2014 routed to ABGM-1 for grinding", "exists"]}, PSN_OF = {"B031177": "QDQA06_290 r1"};
 var S = {role: 'OP', scale: false, manual: false, cur: null, vno: 8, trail: [
-  ['10:27:40', 'B031139', 'SCAN', 'OK', 'CHARGED', 'op. R. Kumar'], ['10:20:11', 'B031139', 'SCAN', 'DUPLICATE', 'REJECTED', 'op. R. Kumar'],
+  ['10:27:40', 'B031139', 'SCAN', 'OK', 'CHARGED', 'op. R. Kumar'], ['10:20:11', 'B031139', 'SCAN', 'ALREADY_CHARGED', 'REJECTED', 'op. R. Kumar'],
   ['10:12:02', 'B031138', 'MANUAL', 'OK', 'CHARGED · image kept', 'op. R. Kumar']]};
 var WHO = {OP: 'op. R. Kumar', SUP: 'sup. S. Iyer', SU: 'super-user A. Rao'};
 function now(){ var t = new Date(); return ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2) + ':' + ('0' + t.getSeconds()).slice(-2); }
@@ -352,7 +352,7 @@ function render(){
   $('chScaleB').innerHTML = '<i class="fa-solid fa-scale-balanced"></i> Scale ' + (S.scale ? 'offline' : 'online');
   $('chK').innerHTML = [[BL.charged + ' / ' + BL.assigned, 'charged / assigned (+' + BL.overrun + ')'], [Q.filter(function(r){ return r[4] === 'QUEUED'; }).length, 'in the queue'], [S.trail.filter(function(t){ return t[4] === 'REFUSED'; }).length, 'refused scans'], [S.scale ? 'scale' : 'ERP', 'weight source']].map(function(k){ return '<div class="k"><b>' + k[0] + '</b><span>' + k[1] + '</span></div>'; }).join('');
   $('trail').querySelector('tbody').innerHTML = S.trail.map(function(t){ var good = t[3] === 'OK' || t[3] === 'DEVIATION_ACCEPTED' || t[3] === 'PSN_OVERRIDE';
-    return '<tr class="' + (t[4] === 'REFUSED' || t[3] === 'DUPLICATE' ? 'bad' : good ? 'ok' : 'warn') + '"><td>' + t[0] + '</td><td>' + esc(t[1]) + '</td><td>' + t[2] + '</td><td>' + B(t[3], good ? 'b-done' : t[4] === 'REFUSED' ? 'b-hold' : 'b-pend') + '</td><td>' + esc(t[4]) + '</td><td>' + t[5] + '</td></tr>'; }).join('');
+    return '<tr class="' + (t[4] === 'REFUSED' || t[3] === 'ALREADY_CHARGED' ? 'bad' : good ? 'ok' : 'warn') + '"><td>' + t[0] + '</td><td>' + esc(t[1]) + '</td><td>' + t[2] + '</td><td>' + B(t[3], good ? 'b-done' : t[4] === 'REFUSED' ? 'b-hold' : 'b-pend') + '</td><td>' + esc(t[4]) + '</td><td>' + t[5] + '</td></tr>'; }).join('');
 }
 render();
 })();
