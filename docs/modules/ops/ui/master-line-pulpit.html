@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Bluemingo MES v2 — Lines, Pulpits &amp; Furnaces</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+<style>
+:root{
+  --color-primary:#25A9E0; --color-primary-dark:#1E8FBF; --color-primary-light:#E1F5FE; --color-primary-rgb:37,169,224;
+  --color-success:#388e3c; --color-warning:#f57c00; --color-danger:#d32f2f; --color-info:#2196f3;
+  --color-bg:#f5f5f5; --color-bg-alt:#fafafa; --color-surface:#fff; --color-border:#e0e0e0; --color-border-light:#eee;
+  --color-text-primary:#333; --color-text-secondary:#555; --color-text-muted:#666; --color-text-hint:#888;
+  --nav-header:#1a1a2e; --nav-header-end:#12121f;
+  --font:'Roboto',system-ui,-apple-system,sans-serif;
+  --fs-xs:11px; --fs-sm:12px; --fs-base:14px; --fs-md:16px; --fs-xl:24px;
+  --sp1:4px; --sp2:8px; --sp3:12px; --sp4:16px; --sp5:20px;
+  --r-sm:4px; --r-md:8px; --r-lg:12px; --header-h:52px; --sidebar-w:240px;
+}
+*,*::before,*::after{box-sizing:border-box;}
+html,body{margin:0;height:100%;font-family:var(--font);font-size:var(--fs-base);color:var(--color-text-primary);background:var(--color-bg);}
+button{font-family:inherit;cursor:pointer;}
+::-webkit-scrollbar{width:10px;height:10px;}::-webkit-scrollbar-thumb{background:#ccc;border-radius:5px;}
+.app{display:grid;grid-template-columns:var(--sidebar-w) 1fr;grid-template-rows:var(--header-h) 1fr;height:100vh;grid-template-areas:"header header" "sidebar content";}
+.header{grid-area:header;background:linear-gradient(90deg,var(--nav-header),var(--nav-header-end));display:flex;align-items:center;gap:var(--sp4);padding:0 var(--sp4);color:#fff;}
+.header .logo{display:flex;align-items:center;gap:var(--sp2);font-weight:700;font-size:var(--fs-md);}
+.header .logo .dot{width:22px;height:22px;border-radius:6px;background:var(--color-primary);display:grid;place-items:center;font-size:12px;}
+.header .module{color:rgba(255,255,255,.55);font-size:var(--fs-sm);text-transform:uppercase;letter-spacing:1px;border-left:1px solid rgba(255,255,255,.15);padding-left:var(--sp4);}
+.header .spacer{flex:1;}
+.header .h-search{position:relative;}
+.header .h-search input{width:240px;padding:7px 12px 7px 32px;border-radius:var(--r-sm);border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.08);color:#fff;font-size:var(--fs-sm);}
+.header .h-search i{position:absolute;left:11px;top:9px;color:rgba(255,255,255,.5);font-size:12px;}
+.header .avatar{width:30px;height:30px;border-radius:50%;background:var(--color-primary);display:grid;place-items:center;font-size:var(--fs-sm);font-weight:600;}
+.sidebar{grid-area:sidebar;background:linear-gradient(180deg,#1e1e32 0%,#16213e 100%);overflow-y:auto;padding:var(--sp3) 0;}
+.sidebar .s-label{color:#fff;font-size:15px;font-weight:700;text-transform:uppercase;letter-spacing:1px;padding:var(--sp2) var(--sp5) var(--sp3);}
+.sidebar a{display:flex;align-items:center;gap:var(--sp3);padding:10px 20px;margin:1px 8px;border-radius:var(--r-md);color:rgba(255,255,255,.65);font-size:13.5px;text-decoration:none;border-left:3px solid transparent;}
+.sidebar a i{width:16px;text-align:center;font-size:14px;}
+.sidebar a:hover{background:rgba(255,255,255,.08);color:#fff;}
+.sidebar a.active{background:rgba(37,169,224,.2);color:var(--color-primary-light);border-left-color:var(--color-primary);}
+.sidebar .s-group{color:rgba(255,255,255,.35);font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.6px;padding:var(--sp4) var(--sp5) var(--sp2);}
+.content{grid-area:content;overflow:auto;padding:var(--sp3) var(--sp4);display:flex;flex-direction:column;}
+.content>*{flex-shrink:0;} .content>.tiles{flex:1 0 260px;} .content>.wrap2{flex:1 0 300px;}
+.panel{overflow-x:auto;flex-shrink:0;} .grid2>*,.grid3>*,.pv>*{min-width:0;overflow-x:auto;} .kpis .k .badge{white-space:normal;}
+.content>.card{flex:1 0 260px;}
+.crumb{font-size:var(--fs-sm);color:var(--color-text-muted);margin-bottom:6px;display:flex;align-items:center;gap:8px;}
+.crumb a{color:var(--color-primary-dark);text-decoration:none;}
+.crumb a:hover{text-decoration:underline;}
+.crumb b{color:var(--color-text-primary);}
+.page-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--sp4);margin-bottom:var(--sp3);}
+.page-head h1{margin:0;font-size:var(--fs-xl);font-weight:600;display:flex;align-items:center;gap:10px;}
+.page-head h1 i{color:var(--color-primary);font-size:20px;}
+.page-head .sub{color:var(--color-text-muted);font-size:var(--fs-sm);margin-top:2px;}
+.ph-actions{display:flex;align-items:center;gap:var(--sp2);}
+.jump{padding:7px 10px;border:1px solid #ddd;border-radius:var(--r-sm);font-size:var(--fs-sm);font-family:inherit;background:#fff;}
+.btn{display:inline-flex;align-items:center;gap:var(--sp2);padding:10px 20px;border:none;border-radius:var(--r-sm);font:500 var(--fs-base) var(--font);transition:background-color .15s;}
+.btn-primary{background:var(--color-primary);color:#fff;}.btn-primary:hover:not(:disabled){background:var(--color-primary-dark);}
+.btn-ghost{background:transparent;color:var(--color-text-secondary);border:1px solid var(--color-border);}
+.btn-ghost:hover{border-color:var(--color-primary);color:var(--color-primary);}
+.btn-sm{padding:6px 12px;font-size:var(--fs-sm);}
+.btn-icon{width:30px;height:30px;padding:0;display:inline-grid;place-items:center;border:1px solid transparent;border-radius:var(--r-sm);background:rgba(var(--color-primary-rgb),.1);color:var(--color-primary);font-size:13px;}
+.btn-icon:hover{background:var(--color-primary);color:#fff;}
+.btn-icon.danger{background:rgba(244,67,54,.1);color:#d32f2f;} .btn-icon.danger:hover{background:#d32f2f;color:#fff;}
+.badge{display:inline-block;padding:2px 8px;border-radius:var(--r-sm);font-size:var(--fs-xs);font-weight:600;text-transform:uppercase;letter-spacing:.3px;white-space:nowrap;}
+.b-draft{background:rgba(158,158,158,.14);color:#757575;} .b-info{background:rgba(33,150,243,.12);color:#2196f3;}
+.b-pend{background:rgba(255,152,0,.12);color:#ef6c00;} .b-done{background:rgba(76,175,80,.12);color:#388e3c;}
+.b-hold{background:rgba(244,67,54,.12);color:#c62828;} .b-clr{background:rgba(103,58,183,.12);color:#673ab7;}
+.filterbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp2);margin-bottom:var(--sp3);}
+.filterbar .lbl{font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.4px;color:var(--color-text-muted);font-weight:600;}
+.fsearch{position:relative;}
+.fsearch i{position:absolute;left:10px;top:9px;color:var(--color-text-hint);font-size:11px;}
+.fsearch input{width:280px;padding:7px 10px 7px 28px;border:1px solid #ddd;border-radius:var(--r-sm);font-size:var(--fs-sm);font-family:inherit;}
+.fsearch input:focus{outline:none;border-color:var(--color-primary);box-shadow:0 0 0 2px rgba(var(--color-primary-rgb),.15);}
+.filterbar .meta{margin-left:auto;font-size:var(--fs-sm);color:var(--color-text-muted);}
+.card{background:#fff;border:1px solid var(--color-border);border-radius:var(--r-lg);display:flex;flex-direction:column;min-height:0;overflow:hidden;flex:1;}
+.tbl-wrap{overflow:auto;flex:1;min-height:0;}
+table.tbl{width:100%;border-collapse:collapse;font-size:var(--fs-sm);}
+.tbl thead th{position:sticky;top:0;background:#f0f4f7;z-index:2;text-align:left;font-size:var(--fs-xs);font-weight:600;text-transform:uppercase;letter-spacing:.3px;color:var(--color-text-muted);padding:9px 10px;white-space:nowrap;border-bottom:1px solid var(--color-border);}
+.tbl thead th.num{text-align:right;}
+.tbl tbody td{padding:6px 10px;border-bottom:1px solid #f3f3f3;white-space:nowrap;max-width:360px;overflow:hidden;text-overflow:ellipsis;}
+.tbl tbody tr:nth-child(even) td{background:#fafbfc;} .tbl tbody tr:hover td{background:#eef7fc;}
+.tbl td.mono,.tbl th.mono{font-variant-numeric:tabular-nums;}
+.tbl td.num{text-align:right;font-variant-numeric:tabular-nums;}
+.tbl td.actions{text-align:right;}.tbl td.actions .btn-icon{margin-left:4px;}
+.tbl th.col-actions,.tbl td.actions{position:sticky;right:0;background:#fff;z-index:3;box-shadow:-7px 0 8px -8px rgba(0,0,0,.18);}
+.tbl tbody tr:nth-child(even) td.actions{background:#fafbfc;} .tbl tbody tr:hover td.actions{background:#eef7fc;}
+.empty td{text-align:center;font-style:italic;color:var(--color-text-hint);padding:24px;background:#fff!important;}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:1000;}
+.overlay.open{display:flex;}
+.modal{background:#fff;border-radius:var(--r-lg);width:640px;max-width:92vw;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 4px 20px rgba(0,0,0,.15);}
+.modal-head{padding:16px 20px;border-bottom:1px solid var(--color-border-light);font-size:var(--fs-md);font-weight:600;display:flex;justify-content:space-between;align-items:center;}
+.modal-head .x{color:var(--color-text-hint);cursor:pointer;}
+.modal-body{padding:20px;overflow:auto;}
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp3) var(--sp4);}
+.fld label{display:block;font-size:var(--fs-sm);font-weight:500;color:var(--color-text-secondary);margin-bottom:4px;}
+.fld input,.fld select{width:100%;padding:8px 10px;border:1px solid #ddd;border-radius:var(--r-sm);font-size:var(--fs-sm);font-family:inherit;}
+.fld input:focus,.fld select:focus{outline:none;border-color:var(--color-primary);box-shadow:0 0 0 3px rgba(var(--color-primary-rgb),.15);}
+.fld.full{grid-column:1/-1;}
+.chkfld{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:var(--fs-sm);color:var(--color-text-secondary);}
+.chkfld input{width:auto;}
+.modal-foot{padding:14px 20px;border-top:1px solid var(--color-border-light);display:flex;justify-content:flex-end;gap:var(--sp3);}
+.tiles{overflow:auto;flex:1;min-height:0;padding-right:4px;}
+.tile-group{font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.5px;color:var(--color-text-muted);font-weight:700;margin:var(--sp4) 0 var(--sp2);}
+.tile-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:var(--sp3);}
+.tile{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--color-border);border-radius:var(--r-md);padding:14px 16px;text-decoration:none;color:inherit;transition:all .15s;}
+.tile:hover{border-color:var(--color-primary);box-shadow:0 2px 10px rgba(var(--color-primary-rgb),.12);}
+.tile .ic{width:38px;height:38px;border-radius:var(--r-md);background:var(--color-primary-light);color:var(--color-primary-dark);display:grid;place-items:center;font-size:16px;flex:none;}
+.tile .tx b{display:block;font-size:13.5px;font-weight:600;}
+.tile .tx span{font-size:var(--fs-xs);color:var(--color-text-muted);}
+.tabbar{display:flex;align-items:stretch;gap:3px;background:#e7edf2;border-bottom:1px solid var(--color-border);margin:-12px -16px 12px;padding:6px 8px 0;overflow-x:auto;flex:none;min-height:39px;}
+.tab{display:inline-flex;align-items:center;gap:7px;padding:7px 8px 7px 12px;background:#f4f7fa;border:1px solid var(--color-border);border-bottom:none;border-radius:7px 7px 0 0;font-size:12.5px;color:var(--color-text-secondary);cursor:pointer;white-space:nowrap;max-width:210px;position:relative;top:1px;flex:none;user-select:none;}
+.tab.active{background:#fff;color:var(--color-text-primary);font-weight:500;box-shadow:inset 0 -2px 0 var(--color-primary);}
+.tab i.ti{font-size:11px;color:var(--color-primary);}
+.tab .tc{display:grid;place-items:center;width:17px;height:17px;border-radius:3px;color:var(--color-text-hint);font-size:10px;}
+.sidebar .navgrp>.s-group{display:flex;align-items:center;cursor:pointer;user-select:none;}
+.sidebar .navgrp>.s-group .gchev{margin-left:auto;font-size:9px;width:auto;transition:transform .15s;}
+.sidebar .navgrp.collapsed>.s-group .gchev{transform:rotate(-90deg);}
+.sidebar .navgrp.collapsed .grp-items{display:none;}
+.owner{display:inline-block;padding:1px 7px;border-radius:10px;font-size:10px;font-weight:700;letter-spacing:.4px;margin-left:6px;vertical-align:middle;}
+.o-qa{background:#e3f2fd;color:#1565c0;} .o-pf{background:#fff3e0;color:#e65100;} .o-al{background:#ede7f6;color:#4527a0;}
+.note{background:#fffbe6;border:1px solid #ffe58f;border-radius:var(--r-md);padding:8px 12px;font-size:var(--fs-sm);color:#7a5c00;margin-bottom:var(--sp3);}
+.kpi{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:var(--sp3);margin-bottom:var(--sp3);}
+.kpi .k{background:#fff;border:1px solid var(--color-border);border-radius:var(--r-md);padding:10px 14px;}
+.kpi .k b{display:block;font-size:20px;font-weight:600;} .kpi .k span{font-size:var(--fs-xs);color:var(--color-text-muted);text-transform:uppercase;letter-spacing:.4px;}
+
+.mut{color:#6b7280;font-weight:400}
+.wrap2{display:grid;grid-template-columns:320px 1fr;gap:var(--sp3);flex:1;min-height:0;}
+.lst{background:#fff;border:1px solid var(--color-border);border-radius:var(--r-lg);display:flex;flex-direction:column;min-height:0;overflow:hidden;}
+.lst .li{padding:9px 12px;border-bottom:1px solid #f0f0f0;cursor:pointer;font-size:var(--fs-sm);}
+.lst .li:hover{background:#f6fbfe;} .lst .li.on{background:#e9f6fd;border-left:3px solid var(--color-primary);}
+.lst .li b{display:block;font-family:Consolas,monospace;font-size:12.5px;} .lst .li span{color:var(--color-text-muted);}
+.det{background:#fff;border:1px solid var(--color-border);border-radius:var(--r-lg);display:flex;flex-direction:column;min-height:0;overflow:hidden;}
+.det .hd{padding:12px 16px;border-bottom:1px solid var(--color-border-light);display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap;}
+.det .hd h2{margin:0;font-size:18px;font-weight:600;display:flex;align-items:center;gap:10px;}
+.det .hd .meta{font-size:var(--fs-sm);color:var(--color-text-muted);margin-top:3px;}
+.det .hd .acts{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;}
+.det .body{flex:1;min-height:0;overflow:auto;padding:12px 16px;}
+.panel{background:#fff;border:1px solid var(--color-border);border-radius:var(--r-lg);padding:12px 16px;margin-bottom:var(--sp3);}
+.panel h3{margin:0 0 8px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px;} .panel h3 small{font-weight:400;color:var(--color-text-muted);}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp3);} .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--sp3);}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:12px;}
+.kpis .k{background:#fff;border:1px solid var(--color-border);border-radius:var(--r-md);padding:10px 12px;} .kpis .k b{display:block;font-size:22px;font-weight:600;} .kpis .k span{font-size:var(--fs-xs);color:var(--color-text-muted);text-transform:uppercase;letter-spacing:.4px;}
+table.g{width:100%;border-collapse:collapse;font-size:var(--fs-sm);margin-bottom:10px;}
+.g th{position:sticky;top:0;background:#f0f4f7;text-align:left;font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.3px;color:var(--color-text-muted);padding:7px 8px;border-bottom:1px solid var(--color-border);white-space:nowrap;}
+.g td{padding:5px 8px;border-bottom:1px solid #f3f3f3;vertical-align:middle;white-space:nowrap;} .g td.num,.g th.num{text-align:right;font-variant-numeric:tabular-nums;}
+.g td input,.g td select{padding:4px 6px;border:1px solid #ddd;border-radius:4px;font-size:12px;font-family:inherit;} .g td.num input{width:70px;text-align:right;}
+.g tr.drop td{color:#999;} .g tr.warn td{background:#fff8e1;} .g tr.bad td{background:#ffebee;} .g tr.ok td{background:#f1f8e9;}
+.bar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:#eee;margin:4px 0;min-width:90px;} .bar i{display:block;height:100%;}
+.chip{display:inline-block;padding:1px 8px;border-radius:10px;font-size:10.5px;font-weight:700;background:#e3f2fd;color:#1565c0;margin-left:4px;}
+.tabs2{display:flex;gap:4px;margin-bottom:10px;} .tabs2 span{padding:6px 12px;border:1px solid var(--color-border);border-radius:16px;font-size:12px;cursor:pointer;color:var(--color-text-secondary);} .tabs2 span.on{background:var(--color-primary);color:#fff;border-color:var(--color-primary);}
+.cmt{width:100%;min-height:60px;padding:8px;border:1px solid #ddd;border-radius:6px;font-family:inherit;font-size:12.5px;}
+.timeline{list-style:none;margin:0;padding:0;} .timeline li{padding:6px 0 6px 18px;border-left:2px solid var(--color-border);position:relative;font-size:var(--fs-sm);} .timeline li::before{content:'';position:absolute;left:-6px;top:10px;width:10px;height:10px;border-radius:50%;background:var(--color-primary);}
+.note{background:#fffbe6;border:1px solid #ffe58f;border-radius:var(--r-md);padding:8px 12px;font-size:var(--fs-sm);color:#7a5c00;margin-bottom:var(--sp3);}
+.blk{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-width:110px;padding:8px 10px;margin:3px;border:1px solid var(--color-border);border-radius:8px;background:#fff;font-size:11.5px;} .blk b{font-size:13px;} .blk.sc{border-color:#f57c00;background:#fff3e0;} .blk.gc{border-color:#673ab7;background:#ede7f6;}
+
+.hmi{display:grid;grid-template-columns:1fr 360px;gap:var(--sp3);}
+.hmi .big{background:#fff;border:1px solid var(--color-border);border-radius:var(--r-lg);padding:18px;display:flex;flex-direction:column;gap:12px;}
+.hmi .scan{font-family:Consolas,monospace;font-size:28px;font-weight:700;letter-spacing:1px;padding:14px 16px;border:2px dashed var(--color-primary);border-radius:10px;background:#f6fbfe;}
+.hmi .scanbox{display:flex;gap:8px;align-items:center;flex-wrap:wrap;} .hmi .scanbox label{font-weight:600;font-size:13px;} .hmi .scanbox input{flex:1;min-width:220px;padding:9px 10px;border:2px solid var(--color-primary);border-radius:8px;font-family:Consolas,monospace;font-size:15px;}
+.hmi .scanres{padding:8px 12px;border-radius:8px;font-size:13px;} .hmi .scanres.ok{background:#f1f8e9;border:1px solid #a5d6a7;color:#1b5e20;} .hmi .scanres.bad{background:#ffebee;border:1px solid #ef9a9a;color:#b71c1c;}
+.hmi .go{font-size:20px;padding:16px;border-radius:10px;background:var(--color-primary);color:#fff;border:0;font-weight:700;cursor:pointer;}
+.chk{list-style:none;margin:0;padding:0;font-size:var(--fs-sm);} .chk li{padding:4px 0;border-bottom:1px solid #f3f3f3;display:flex;gap:8px;align-items:center;} .chk li i{width:16px;text-align:center;}
+.ok{color:#2e7d32;} .bad{color:#c62828;} .wn{color:#ef6c00;}
+.q{display:flex;flex-direction:column;gap:6px;} .q .it{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--color-border);border-radius:8px;background:#fff;font-size:var(--fs-sm);} .q .it b{font-family:Consolas,monospace;} .q .it.on{border-color:var(--color-primary);background:#e9f6fd;} .q .it .sp{margin-left:auto;display:flex;gap:6px;}
+.zones{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;} .zones .z{border:1px solid var(--color-border);border-radius:8px;padding:8px;text-align:center;font-size:12px;} .zones .z b{display:block;font-size:20px;} .zones .z.hi{background:#ffebee;border-color:#e57373;} .zones .z.ok{background:#f1f8e9;border-color:#a5d6a7;}
+.timer{font-family:Consolas,monospace;font-size:26px;font-weight:700;} .st{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;} .st.run{background:#43a047;} .st.stop{background:#e53935;} .st.idle{background:#9e9e9e;}
+.base{display:inline-flex;flex-direction:column;min-width:150px;padding:8px;margin:4px;border:1px solid var(--color-border);border-radius:8px;background:#fff;font-size:11.5px;} .base b{font-size:13px;} .base.cyc{background:#fff3e0;border-color:#ffb74d;} .base.cool{background:#e3f2fd;border-color:#64b5f6;} .base.free{background:#f5f5f5;color:#888;}
+.sankey{display:flex;gap:26px;align-items:stretch;} .sankey .col{display:flex;flex-direction:column;gap:6px;flex:1;} .sankey .nd{border:1px solid var(--color-border);border-radius:6px;padding:6px 8px;font-size:11.5px;background:#fff;} .sankey .nd b{display:block;font-family:Consolas,monospace;} .sankey .nd i{display:block;height:6px;border-radius:3px;background:var(--color-primary);margin-top:4px;}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="header">
+    <div class="logo"><span class="dot"><i class="fa-solid fa-feather"></i></span> Bluemingo MES v2</div>
+    <div class="module">Operations</div><div class="spacer"></div>
+    <div class="h-search"><i class="fa-solid fa-magnifying-glass"></i><input placeholder="Search batches, heats, jobs..." /></div>
+    <div class="avatar">OP</div>
+  </header>
+<nav class="sidebar"><div class="s-label">Operations</div>
+<a href="ops-hub.html"><i class="fa-solid fa-industry"></i> Operations hub</a>
+<div class="navgrp" data-g="Mill execution"><div class="s-group" onclick="grpToggle(this)">Mill execution<i class="fa-solid fa-chevron-down gchev"></i></div><div class="grp-items">
+<a href="charging.html"><i class="fa-solid fa-barcode"></i> Charging</a>
+<a href="furnace.html"><i class="fa-solid fa-fire"></i> Furnace</a>
+<a href="pulpit.html"><i class="fa-solid fa-desktop"></i> Pulpit</a>
+<a href="hot-out.html"><i class="fa-solid fa-rotate-left"></i> Hot-Out &amp; Re-roll</a>
+<a href="cooling-bed.html"><i class="fa-solid fa-ruler-combined"></i> Cooling Bed &amp; Bundling</a>
+</div></div>
+<div class="navgrp" data-g="Identity & posting"><div class="s-group" onclick="grpToggle(this)">Identity & posting<i class="fa-solid fa-chevron-down gchev"></i></div><div class="grp-items">
+<a href="virtual-id.html"><i class="fa-solid fa-id-badge"></i> Virtual ID Register</a>
+<a href="erp-queue.html"><i class="fa-solid fa-paper-plane"></i> ERP Posting Queue</a>
+</div></div>
+<div class="navgrp" data-g="Shift"><div class="s-group" onclick="grpToggle(this)">Shift<i class="fa-solid fa-chevron-down gchev"></i></div><div class="grp-items">
+<a href="downtime.html"><i class="fa-solid fa-stopwatch"></i> Downtime &amp; OEE</a>
+<a href="shift-log.html"><i class="fa-solid fa-book"></i> Shift Log</a>
+<a href="ops-reports.html"><i class="fa-solid fa-chart-column"></i> Mill Reports</a>
+</div></div>
+<div class="navgrp" data-g="Downstream"><div class="s-group" onclick="grpToggle(this)">Downstream<i class="fa-solid fa-chevron-down gchev"></i></div><div class="grp-items">
+<a href="annealing.html"><i class="fa-solid fa-temperature-high"></i> Annealing &amp; Pickling</a>
+<a href="abgm.html"><i class="fa-solid fa-compact-disc"></i> ABGM</a>
+<a href="bright-bar.html"><i class="fa-solid fa-wand-magic-sparkles"></i> Bright Bar</a>
+<a href="gmm.html"><i class="fa-solid fa-circle-dot"></i> Grinding Media Mill</a>
+</div></div>
+<div class="navgrp" data-g="Masters"><div class="s-group" onclick="grpToggle(this)">Masters<i class="fa-solid fa-chevron-down gchev"></i></div><div class="grp-items">
+<a href="master-pulpit-note.html"><i class="fa-solid fa-note-sticky"></i> Pulpit Notes</a>
+<a href="master-label-template.html"><i class="fa-solid fa-tag"></i> Label Templates</a>
+<a href="master-device.html"><i class="fa-solid fa-microchip"></i> Devices</a>
+<a href="master-line-pulpit.html" class="active"><i class="fa-solid fa-diagram-project"></i> Lines, Pulpits &amp; Furnaces</a>
+</div></div>
+<div class="navgrp" data-g="Other modules"><div class="s-group" onclick="grpToggle(this)">Other modules<i class="fa-solid fa-chevron-down gchev"></i></div><div class="grp-items"><a href="../../ppc/ui/ppc-hub.html"><i class="fa-solid fa-compass"></i> Planning</a><a href="../../mdm/ui/mdm-hub.html"><i class="fa-solid fa-sliders"></i> Master Data</a><a href="../../../qa-module/ui/dashboard.html"><i class="fa-solid fa-flask-vial"></i> Quality</a></div></div></nav>  <main class="content">
+    <div class="tabbar" id="tabbar"></div>
+<style>
+.btn:disabled{opacity:.45;cursor:not-allowed;}
+.pv select,.pv input[type=text],.pv input[type=number],.pv input[type=date],.pv textarea,.mdl select,.mdl input[type=text],.mdl input[type=number],.mdl input[type=date],.mdl textarea{width:100%;padding:7px 9px;border:1px solid var(--color-border);border-radius:6px;font:inherit;font-size:13px;background:#fff;box-sizing:border-box;}
+.mdl{display:grid;gap:10px;} .mdl label{font-size:12.5px;font-weight:500;color:var(--color-text-secondary);display:block;margin-bottom:3px;}
+.mdl .two{display:grid;grid-template-columns:1fr 1fr;gap:10px;} .mdl .three{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+.mdl textarea{min-height:64px;} .mdl .bad{border-color:#c62828!important;background:#fff6f6;}
+.mdl .hint{font-size:12px;color:var(--color-text-muted);}
+#uiToast{position:fixed;right:22px;bottom:22px;background:#263238;color:#fff;padding:10px 16px;border-radius:6px;display:none;z-index:1100;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.2);max-width:520px;}
+.banner{background:#e3f2fd;border:1px solid #90caf9;color:#0d47a1;border-radius:8px;padding:8px 12px;font-size:13px;margin-bottom:10px;}
+.pvempty{color:var(--color-text-hint);font-style:italic;font-size:12.5px;padding:8px 2px;}
+.g tbody tr.sel td{background:#e3f2fd!important;} .g tbody tr.clk{cursor:pointer;} .g tbody tr.clk:hover td{background:#f5fbff;}
+.lk{color:var(--color-primary);cursor:pointer;text-decoration:underline;}
+.pvhint{font-size:11.5px;color:var(--color-text-muted);margin:-4px 0 10px;}
+.prog{height:8px;border-radius:4px;background:#eceff1;overflow:hidden;margin:8px 0;} .prog i{display:block;height:100%;width:0;background:var(--color-primary);transition:width .25s;}
+</style><div class="overlay" id="ov"><div class="modal" id="mdBox"><div class="modal-head"><span id="mdTitle"></span> <span class="x" onclick="UI.closeM()"><i class="fa-solid fa-xmark"></i></span></div><div class="modal-body" id="mdBody"></div><div class="modal-foot"><button class="btn btn-ghost" id="mdCancel" onclick="UI.closeM()">Close</button><button class="btn btn-primary" id="mdOk">OK</button></div></div></div><div id="uiToast"></div><script>
+window.UI = (function(){
+  function $(id){ return document.getElementById(id); }
+  function esc(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
+  function f1(n){ return (Math.round((+n) * 10) / 10).toFixed(1); }
+  function n0(n){ return Math.round(+n).toLocaleString('en-IN'); }
+  function badge(t, c){ return '<span class="badge ' + (c || 'b-info') + '">' + t + '</span>'; }
+  function toast(t){ var el = $('uiToast'); el.textContent = t; el.style.display = 'block'; clearTimeout(el._t); el._t = setTimeout(function(){ el.style.display = 'none'; }, 3400); }
+  function modal(title, body, okText, onOk, wide){
+    $('mdTitle').textContent = title; $('mdBody').innerHTML = body;
+    $('mdOk').style.display = okText ? '' : 'none'; $('mdOk').textContent = okText || ''; $('mdCancel').textContent = okText ? 'Cancel' : 'Close';
+    $('mdBox').style.width = wide === 'xl' ? '980px' : wide ? '820px' : '600px';
+    $('mdOk').onclick = function(){ if (!onOk || onOk() !== false) closeM(); };
+    $('ov').classList.add('open');
+    var f = $('mdBody').querySelector('input,select,textarea'); if (f) setTimeout(function(){ f.focus(); }, 30);
+  }
+  function closeM(){ $('ov').classList.remove('open'); }
+  function req(ids){ var ok = true; ids.forEach(function(id){ var el = $(id); if (!el) return; var v = (el.value || '').trim(); el.classList.toggle('bad', !v); if (!v) ok = false; }); return ok; }
+  document.addEventListener('DOMContentLoaded', function(){ var ov = $('ov'); if (ov) ov.addEventListener('click', function(e){ if (e.target === ov) closeM(); }); });
+  window.addEventListener('hashchange', function(){ location.reload(); });
+  return {$: $, esc: esc, f1: f1, n0: n0, badge: badge, toast: toast, modal: modal, closeM: closeM, req: req};
+})();
+</script>    <div class="crumb"><a href="ops-hub.html"><i class="fa-solid fa-arrow-left"></i> Operations</a> <span>/</span> <span>Masters</span> <span>/</span> <b>Lines, Pulpits &amp; Furnaces</b></div>
+    <div class="page-head"><div><h1><i class="fa-solid fa-diagram-project"></i> Lines, Pulpits &amp; Furnaces</h1><div class="sub">The lines (mills and other lines) with their equipment and its role; the pulpits of each line and the processes of each pulpit in order, with how each is acknowledged and which one confirms; the zones of each furnace; the capacity rules of each furnace by section, grade series and length. Master data, not code: a new line, station, zone or rule needs no change.</div></div><div class="ph-actions"><span class="pv" style="display:inline-flex;align-items:center;gap:6px;margin-right:6px"><label for="lpRole" style="font-size:11.5px;white-space:nowrap;color:var(--color-text-muted)">Acting as</label><select id="lpRole" onchange="lpRole()" style="width:auto"><option value="ADM">Master-data administrator</option><option value="SUP">Shift supervisor</option></select></span></div></div>
+<div class="pvhint">Prototype on sample data — every control works; a reload resets. Try: Pulpits & processes → BRM Finishing → move Crop-sheared up (both processes still in order) · edit Finish-rolled and tick "confirms" (refused — one per pulpit) · add a process · Lines & equipment → Add equipment (a second MILL is refused) · Furnace capacity → Resolve SQ 160 · 12 m, then grade series 400 (the more specific rule wins) · Furnace zones → Add zone · act as the shift supervisor (changes refused).</div><div class="kpis" id="lpK"></div><div class="tabs2" id="lpTabs" style="margin-bottom:10px"></div><div class="panel"><h3></h3><div id="lpBody"></div></div><div class="panel"><h3>Changes <small>latest first</small></h3><div id="lpEv"></div></div><script>
+(function(){
+var U = UI, $ = U.$, B = U.badge, n0 = U.n0, esc = U.esc;
+var LN = [{"code": "BRM", "name": "Bar rolling mill", "type": "MILL", "seq": 1, "eq": [["Rolling mill BRM", "MILL", 1], ["RHF BRM", "FURNACE", 2], ["Roughing stands 1\u20136", "STAND", 3], ["Finishing stands 7\u201318", "STAND", 4], ["Crop shear", "SHEAR", 5], ["Cooling bed BRM", "COOLING_BED", 6], ["Gas-cutting torch", "SHEAR", 7]]}, {"code": "BLM", "name": "Blooming mill", "type": "MILL", "seq": 2, "eq": [["Reversing mill BLM", "MILL", 1], ["RHF BLM", "FURNACE", 2], ["Hot saw", "SHEAR", 3], ["CP4 gas cutter", "SHEAR", 4], ["Cooling bed BLM", "COOLING_BED", 5], ["Slow-cooling boxes", "BOX", 6]]}, {"code": "SMS", "name": "Steel melt shop \u2014 casters", "type": "CASTER", "seq": 3, "eq": [["Caster CCM-1", "MILL", 1], ["Caster CCM-2", "STAND", 2]]}], FREE = ["Garrett coiler", "Pinch roll 2", "Hot saw 2", "Walking-beam furnace 2"], PU = {"BRM": [{"code": "FURNACE", "name": "Furnace", "seq": 1, "route": true, "wall": true, "pr": [{"code": "CHARGE", "name": "Charged", "op": "OP_CHARGING", "mode": "L2", "ev": "CHARGED", "conf": false, "temps": false, "mand": true}, {"code": "SOAK", "name": "Soaking", "op": "OP_REHEATING", "mode": "NONE", "ev": "\u2014", "conf": false, "temps": false, "mand": false}, {"code": "DISCHARGE", "name": "Discharged", "op": "OP_REHEATING", "mode": "OPERATOR", "ev": "DISCHARGED", "conf": true, "temps": true, "mand": true}]}, {"code": "ROUGHING", "name": "Roughing", "seq": 2, "route": true, "wall": true, "pr": [{"code": "DESCALE", "name": "Descaled", "op": "OP_ROLLING", "mode": "L2", "ev": "STARTED", "conf": false, "temps": false, "mand": true}, {"code": "ROUGH", "name": "Rough-rolled", "op": "OP_ROLLING", "mode": "OPERATOR", "ev": "COMPLETED", "conf": true, "temps": false, "mand": true}]}, {"code": "FINISHING", "name": "Finishing", "seq": 3, "route": true, "wall": true, "pr": [{"code": "FINISH", "name": "Finish-rolled", "op": "OP_ROLLING", "mode": "OPERATOR", "ev": "STARTED", "conf": false, "temps": false, "mand": true}, {"code": "CROP", "name": "Crop-sheared", "op": "OP_ROLLING", "mode": "OPERATOR", "ev": "COMPLETED", "conf": true, "temps": false, "mand": true}]}, {"code": "GAS_CUTTING", "name": "Gas cutting", "seq": 4, "route": false, "wall": false, "pr": [{"code": "CUT", "name": "Gas-cut", "op": "OP_GAS_CUTTING", "mode": "OPERATOR", "ev": "COMPLETED", "conf": true, "temps": false, "mand": true}]}, {"code": "COOLING_BED", "name": "Cooling bed", "seq": 5, "route": true, "wall": true, "pr": [{"code": "BED_IN", "name": "On the bed", "op": "OP_COOLING_BED", "mode": "L2", "ev": "ARRIVED", "conf": false, "temps": false, "mand": true}, {"code": "BED", "name": "Cooled and released", "op": "OP_COOLING_BED", "mode": "OPERATOR", "ev": "COMPLETED", "conf": true, "temps": false, "mand": true}]}], "BLM": [{"code": "FURNACE", "name": "Furnace", "seq": 1, "route": true, "wall": true, "pr": [{"code": "CHARGE", "name": "Charged", "op": "OP_CHARGING", "mode": "L2", "ev": "CHARGED", "conf": false, "temps": false, "mand": true}, {"code": "DISCHARGE", "name": "Discharged", "op": "OP_REHEATING", "mode": "OPERATOR", "ev": "DISCHARGED", "conf": true, "temps": true, "mand": true}]}, {"code": "REVERSING", "name": "Reversing mill", "seq": 2, "route": true, "wall": true, "pr": [{"code": "PASS_SET", "name": "Pass schedule set", "op": "OP_BLOOMING", "mode": "OPERATOR", "ev": "STARTED", "conf": false, "temps": false, "mand": true}, {"code": "REVERSE", "name": "Rolled on the reversing stand", "op": "OP_BLOOMING", "mode": "OPERATOR", "ev": "COMPLETED", "conf": true, "temps": false, "mand": true}]}, {"code": "HOT_SAW", "name": "Hot saw", "seq": 3, "route": true, "wall": false, "pr": [{"code": "SAW", "name": "Sawn to length", "op": "OP_HOT_SAW", "mode": "OPERATOR", "ev": "COMPLETED", "conf": true, "temps": false, "mand": true}]}, {"code": "GAS_CUTTING", "name": "Gas cutting (CP4)", "seq": 4, "route": false, "wall": false, "pr": [{"code": "CUT", "name": "Gas-cut", "op": "OP_GAS_CUTTING", "mode": "OPERATOR", "ev": "COMPLETED", "conf": true, "temps": false, "mand": true}]}, {"code": "COOLING_BED", "name": "Cooling bed", "seq": 5, "route": true, "wall": true, "pr": [{"code": "BED", "name": "Cooled and released", "op": "OP_COOLING_BED", "mode": "OPERATOR", "ev": "COMPLETED", "conf": true, "temps": false, "mand": true}]}, {"code": "SLOW_COOLING", "name": "Slow cooling", "seq": 6, "route": true, "wall": false, "pr": [{"code": "BOX_IN", "name": "Into the box", "op": "OP_SLOW_COOLING", "mode": "OPERATOR", "ev": "LOADED", "conf": false, "temps": false, "mand": true}, {"code": "BOX_OUT", "name": "Out of the box", "op": "OP_SLOW_COOLING", "mode": "OPERATOR", "ev": "COMPLETED", "conf": true, "temps": false, "mand": true}]}], "SMS": [{"code": "CASTER_CCM1", "name": "Caster CCM-1", "seq": 1, "route": true, "wall": true, "pr": [{"code": "CAST", "name": "Heat cast and cut", "op": "OP_CASTING", "mode": "OPERATOR", "ev": "COMPLETED", "conf": true, "temps": false, "mand": true}]}, {"code": "CASTER_CCM2", "name": "Caster CCM-2", "seq": 2, "route": true, "wall": true, "pr": [{"code": "CAST", "name": "Heat cast and cut", "op": "OP_CASTING_2", "mode": "OPERATOR", "ev": "COMPLETED", "conf": true, "temps": false, "mand": true}]}]}, OPS = ["OP_CHARGING", "OP_REHEATING", "OP_ROLLING", "OP_GAS_CUTTING", "OP_COOLING_BED", "OP_BLOOMING", "OP_HOT_SAW", "OP_SLOW_COOLING", "OP_CASTING", "OP_CASTING_2"], EVS = ["ARRIVED", "CHARGED", "DISCHARGED", "STARTED", "COMPLETED", "LOADED", "UNLOADED", "WEIGHED"], ZN = {"RHF BRM": [["Z1", "Zone 1 pre-heat", "PREHEAT", "BRM.RHF.Z1.TT", 600, 1000], ["Z2", "Zone 2 heating", "HEATING", "BRM.RHF.Z2.TT", 900, 1250], ["Z3", "Zone 3 heating", "HEATING", "BRM.RHF.Z3.TT", 900, 1250], ["Z4", "Zone 4 soak", "SOAKING", "BRM.RHF.Z4.TT", 1000, 1250], ["Z5", "Zone 5 soak", "SOAKING", "BRM.RHF.Z5.TT", 1000, 1250]], "RHF BLM": [["Z1", "Zone 1 pre-heat", "PREHEAT", "BLM.RHF.Z1.TT", 600, 1050], ["Z2", "Zone 2 heating", "HEATING", "BLM.RHF.Z2.TT", 950, 1300], ["Z3", "Zone 3 heating", "HEATING", "BLM.RHF.Z3.TT", 950, 1300], ["Z4", "Zone 4 soak", "SOAKING", "BLM.RHF.Z4.TT", 1050, 1300]]}, CP = {"RHF BRM": [["SQ", 155, 165, "", 11.5, 12.5, 120, 152.0, 10], ["SQ", 125, 135, "", 11.5, 12.5, 150, 160.0, 10], ["SQ", 155, 165, "400 series", 11.5, 12.5, 112, 142.0, 5], ["", null, null, "", null, null, null, 150.0, 90]], "RHF BLM": [["BLOOM", 270, 290, "", 5.5, 6.5, 36, 266.0, 10], ["", null, null, "", null, null, null, 260.0, 90]]};
+var S = {role: 'ADM', tab: 'P', line: 'BRM', pul: 'FINISHING', fur: 'RHF BRM', ev: [['04-Dec 16:20', 'PULPIT_PROCESS', 'BRM · Finishing — Crop-sheared added after Finish-rolled, confirms moved to it', 'md-admin R. Iyer']]};
+function line(c){ return LN.filter(function(l){ return l.code === c; })[0]; }
+function pul(){ return (PU[S.line] || []).filter(function(p){ return p.code === S.pul; })[0] || (PU[S.line] || [])[0]; }
+function adm(){ if (S.role !== 'ADM'){ U.toast('Maintaining the line and pulpit masters is the master-data administrator\'s — switch "Acting as"'); return false; } return true; }
+function log(t, d){ S.ev.unshift([new Date().toTimeString().slice(0, 5), t, d, S.role === 'ADM' ? 'md-admin R. Iyer' : 'sup. S. Iyer']); }
+window.lpRole = function(){ S.role = $('lpRole').value; render(); U.toast(S.role === 'ADM' ? 'Acting as the master-data administrator — maintains the masters' : 'Acting as the shift supervisor — reads only'); };
+window.lpTab = function(t){ S.tab = t; render(); };
+window.lpLine = function(c){ S.line = c; S.pul = (PU[c] || [{}])[0].code; render(); };
+window.lpPul = function(c){ S.pul = c; render(); };
+window.lpFur = function(f){ S.fur = f; render(); };
+// ---- lines and equipment
+window.lpEqAdd = function(){ if (!adm()) return; var l = line(S.line);
+  U.modal('Add equipment to ' + l.code, '<div class="mdl"><div class="two"><div><label for="eqN">Equipment</label><select id="eqN"><option value="">— choose —</option>' + FREE.map(function(e){ return '<option>' + e + '</option>'; }).join('') + l.eq.map(function(e){ return '<option>' + e[0] + '</option>'; }).join('') + '</select></div>'
+    + '<div><label for="eqR">Role</label><select id="eqR"><option>MILL</option><option>FURNACE</option><option>STAND</option><option>SHEAR</option><option>COOLING_BED</option><option>BOX</option></select></div></div><div class="hint">The role is data; MILL is the equipment the sequencing and charging call the mill — one per line.</div></div>', 'Add', function(){
+    if (!U.req(['eqN'])) return false; var n = $('eqN').value, r = $('eqR').value;
+    if (l.eq.some(function(e){ return e[0] === n; })){ $('eqN').classList.add('bad'); U.toast(n + ' is already on the ' + l.code + ' line'); return false; }
+    if (r === 'MILL' && l.eq.some(function(e){ return e[1] === 'MILL'; })){ U.toast('The ' + l.code + ' line already has its MILL (' + l.eq.filter(function(e){ return e[1] === 'MILL'; })[0][0] + ') — one per line'); return false; }
+    l.eq.push([n, r, l.eq.length + 1]); FREE = FREE.filter(function(e){ return e !== n; }); log('LINE_EQUIPMENT', l.code + ' — ' + n + ' added as ' + r); render(); U.toast(n + ' added to ' + l.code + ' as ' + r); return true; }); };
+// ---- pulpits and processes
+function confirms(p){ return p.pr.filter(function(x){ return x.conf; }).length; }
+window.lpMove = function(i, d){ if (!adm()) return; var p = pul(), j = i + d; if (j < 0 || j >= p.pr.length) return;
+  var t = p.pr[i]; p.pr[i] = p.pr[j]; p.pr[j] = t; log('PULPIT_PROCESS', S.line + ' · ' + p.name + ' — ' + t.name + ' moved ' + (d < 0 ? 'up' : 'down')); render(); };
+function form(x){ x = x || {code: '', name: '', op: OPS[0], mode: 'OPERATOR', ev: 'COMPLETED', conf: false, temps: false, mand: true};
+  return '<div class="mdl"><div class="two"><div><label for="pcC">Process code</label><input id="pcC" value="' + esc(x.code) + '"' + (x.code ? ' disabled' : '') + '/></div><div><label for="pcN">Name</label><input id="pcN" value="' + esc(x.name) + '"/></div></div>'
+    + '<div class="two"><div><label for="pcO">Operation</label><select id="pcO">' + OPS.map(function(o){ return '<option' + (o === x.op ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></div><div><label for="pcM">Acknowledged by</label><select id="pcM">' + ['OPERATOR', 'L2', 'NONE'].map(function(o){ return '<option' + (o === x.mode ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></div></div>'
+    + '<div class="two"><div><label for="pcE">Stage event written</label><select id="pcE">' + EVS.map(function(o){ return '<option' + (o === x.ev ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></div><div style="padding-top:18px"><label style="font-weight:400"><input type="checkbox" id="pcF"' + (x.conf ? ' checked' : '') + '/> confirms the operation</label> &nbsp; <label style="font-weight:400"><input type="checkbox" id="pcT"' + (x.temps ? ' checked' : '') + '/> stores the temperatures</label> &nbsp; <label style="font-weight:400"><input type="checkbox" id="pcQ"' + (x.mand ? ' checked' : '') + '/> mandatory</label></div></div>'
+    + '<div class="hint">Exactly one process of a pulpit confirms the operation — its acknowledgement writes the confirmation and moves the entry to the next pulpit. A process acknowledged by NONE is shown but skipped.</div></div>'; }
+function read(x){ x.name = $('pcN').value.trim(); x.op = $('pcO').value; x.mode = $('pcM').value; x.ev = x.mode === 'NONE' ? '—' : $('pcE').value; x.conf = $('pcF').checked; x.temps = $('pcT').checked; x.mand = $('pcQ').checked; return x; }
+function check(p, x, isNew){ var others = p.pr.filter(function(y){ return y !== x; });
+  if (x.conf && x.mode === 'NONE') return 'a process that confirms must be acknowledged (operator or Level 2)';
+  if (x.conf && others.some(function(y){ return y.conf; })) return 'another process of this pulpit already confirms — exactly one per pulpit';
+  if (!x.conf && !others.some(function(y){ return y.conf; })) return 'no process of the pulpit would confirm — exactly one per pulpit';
+  if (x.temps && !/FURNACE/.test(p.code)) return 'temperatures are stored only at a furnace pulpit (its zones)';
+  return ''; }
+window.lpPrEdit = function(i){ if (!adm()) return; var p = pul(), x = p.pr[i];
+  U.modal('Process — ' + S.line + ' · ' + p.name + ' · ' + x.code, form(x), 'Save', function(){
+    if (!U.req(['pcN'])) return false; var y = read(JSON.parse(JSON.stringify(x))), w = check(p, Object.assign(y, {}), false);
+    var tmp = p.pr.slice(); tmp[i] = y; w = check({code: p.code, pr: tmp}, y);
+    if (w){ U.toast('Not saved — ' + w); return false; }
+    p.pr[i] = y; log('PULPIT_PROCESS', S.line + ' · ' + p.name + ' — ' + y.code + ' ' + y.mode + (y.conf ? ', confirms' : '') + (y.temps ? ', stores the temperatures' : '')); render(); U.toast('Process ' + y.code + ' saved'); return true; }, true); };
+window.lpPrAdd = function(){ if (!adm()) return; var p = pul();
+  U.modal('Add a process — ' + S.line + ' · ' + p.name, form(null), 'Add', function(){
+    if (!U.req(['pcC', 'pcN'])) return false; var c = $('pcC').value.trim().toUpperCase().replace(/[^A-Z0-9_]/g, '_');
+    if (p.pr.some(function(y){ return y.code === c; })){ $('pcC').classList.add('bad'); U.toast('Process ' + c + ' already exists on this pulpit'); return false; }
+    var y = read({code: c}), tmp = p.pr.concat([y]), w = check({code: p.code, pr: tmp}, y);
+    if (w){ U.toast('Not added — ' + w); return false; }
+    p.pr.push(y); log('PULPIT_PROCESS', S.line + ' · ' + p.name + ' — ' + c + ' added (' + y.mode + ')'); render(); U.toast('Process ' + c + ' added at position ' + p.pr.length); return true; }, true); };
+// ---- furnace zones
+window.lpZoneAdd = function(){ if (!adm()) return; var z = ZN[S.fur];
+  U.modal('Add a zone — ' + S.fur, '<div class="mdl"><div class="two"><div><label for="znC">Zone code</label><input id="znC" value="Z' + (z.length + 1) + '"/></div><div><label for="znN">Name</label><input id="znN" value="Zone ' + (z.length + 1) + ' soak"/></div></div>'
+    + '<div class="two"><div><label for="znT">Zone type</label><select id="znT"><option>PREHEAT</option><option>HEATING</option><option selected>SOAKING</option></select></div><div><label for="znL">Level-2 tag</label><input id="znL" value="' + S.fur.split(' ')[1] + '.RHF.Z' + (z.length + 1) + '.TT"/></div></div>'
+    + '<div class="two"><div><label for="znA">Plausible from °C</label><input type="number" id="znA" value="1000"/></div><div><label for="znB">to °C</label><input type="number" id="znB" value="1250"/></div></div><div class="hint">The plausible range flags a faulty thermocouple; the set-point band per PSN is in the parameter master, against the zone.</div></div>', 'Add', function(){
+    if (!U.req(['znC', 'znN', 'znA', 'znB'])) return false; var c = $('znC').value.trim().toUpperCase();
+    if (z.some(function(r){ return r[0] === c; })){ $('znC').classList.add('bad'); U.toast(c + ' already exists on ' + S.fur); return false; }
+    if (+$('znA').value >= +$('znB').value){ U.toast('The plausible range must run from low to high'); return false; }
+    z.push([c, $('znN').value, $('znT').value, $('znL').value, +$('znA').value, +$('znB').value]); log('FURNACE_ZONE', S.fur + ' — ' + c + ' added'); render(); U.toast(c + ' added to ' + S.fur + ' — its readings start with the next Level-2 message'); return true; }); };
+// ---- capacity rules and the resolver
+function lenTxt(r){ return r[4] == null ? 'any length' : r[4] + '–' + r[5] + ' m'; }
+function secTxt(r){ return r[0] ? r[0] + ' ' + r[1] + '–' + r[2] + ' mm' : 'any section'; }
+function resolve(shape, size, gs, len){ return CP[S.fur].filter(function(r){ return (!r[0] || r[0] === shape) && (r[1] == null || (size >= r[1] && size <= r[2])) && (!r[3] || r[3] === gs) && (r[4] == null || (len >= r[4] && len <= r[5])); })
+  .sort(function(a, b){ return a[8] - b[8]; }); }
+window.lpCapTest = function(){ var m = resolve($('ctS').value, +$('ctZ').value, $('ctG').value, +$('ctL').value);
+  $('ctR').innerHTML = m.length ? 'Rule used: <b>' + secTxt(m[0]) + (m[0][3] ? ' · ' + m[0][3] : '') + ' · ' + lenTxt(m[0]) + '</b> (priority ' + m[0][8] + ') → ' + (m[0][6] != null ? '<b>' + m[0][6] + ' pieces</b>, ' : '') + '<b>' + m[0][7].toFixed(1) + ' t</b>' + (m.length > 1 ? ' · also matching: ' + m.slice(1).map(function(r){ return secTxt(r) + (r[3] ? ' · ' + r[3] : '') + ' (priority ' + r[8] + ')'; }).join(', ') : '') : B('NO RULE', 'b-hold') + ' — no rule matches: charging is refused until one is added'; };
+window.lpCapAdd = function(){ if (!adm()) return;
+  U.modal('Add a capacity rule — ' + S.fur, '<div class="mdl"><div class="two"><div><label for="caS">Shape</label><select id="caS"><option value="">any</option><option>SQ</option><option>RO</option><option>BLOOM</option></select></div><div><label for="caG">Grade series</label><select id="caG"><option value="">any</option><option>300 series</option><option>400 series</option></select></div></div>'
+    + '<div class="two"><div><label for="caA">Size from (mm)</label><input type="number" id="caA"/></div><div><label for="caB">to (mm)</label><input type="number" id="caB"/></div></div>'
+    + '<div class="two"><div><label for="caL">Length from (m)</label><input type="number" step="0.1" id="caL"/></div><div><label for="caM">to (m)</label><input type="number" step="0.1" id="caM"/></div></div>'
+    + '<div class="two"><div><label for="caP">Max pieces</label><input type="number" id="caP"/></div><div><label for="caT">Max tonnes</label><input type="number" step="0.1" id="caT"/></div></div>'
+    + '<div><label for="caR">Priority (lower = more specific, used first)</label><input type="number" id="caR" value="10"/></div></div>', 'Add', function(){
+    var v = function(id){ return $(id).value === '' ? null : +$(id).value; };
+    if (v('caP') == null && v('caT') == null){ U.toast('Give the maximum in pieces, in tonnes or both'); return false; }
+    if ((v('caA') == null) !== (v('caB') == null) || (v('caA') != null && v('caA') > v('caB'))){ U.toast('The size band needs both ends, low to high'); return false; }
+    if ((v('caL') == null) !== (v('caM') == null) || (v('caL') != null && v('caL') > v('caM'))){ U.toast('The length band needs both ends, low to high'); return false; }
+    CP[S.fur].push([$('caS').value, v('caA'), v('caB'), $('caG').value, v('caL'), v('caM'), v('caP'), v('caT') == null ? 0 : v('caT'), v('caR') == null ? 50 : v('caR')]);
+    log('FURNACE_CAPACITY', S.fur + ' — rule ' + ($('caS').value || 'any') + ' added'); render(); U.toast('Capacity rule added to ' + S.fur); return true; }); };
+function render(){
+  $('lpTabs').innerHTML = [['L', 'Lines & equipment'], ['P', 'Pulpits & processes'], ['Z', 'Furnace zones'], ['C', 'Furnace capacity']].map(function(t){ return '<span class="' + (S.tab === t[0] ? 'on' : '') + '" onclick="lpTab(\'' + t[0] + '\')">' + t[1] + '</span>'; }).join('');
+  var lsel = '<div class="pv" style="margin-bottom:8px">Line ' + LN.map(function(l){ return '<button class="btn btn-' + (S.line === l.code ? 'primary' : 'ghost') + ' btn-sm" onclick="lpLine(\'' + l.code + '\')">' + l.code + '</button>'; }).join(' ') + '</div>';
+  var fsel = '<div class="pv" style="margin-bottom:8px">Furnace ' + Object.keys(ZN).map(function(f){ return '<button class="btn btn-' + (S.fur === f ? 'primary' : 'ghost') + ' btn-sm" onclick="lpFur(\'' + f + '\')">' + f + '</button>'; }).join(' ') + '</div>';
+  var h = '';
+  if (S.tab === 'L'){ var l = line(S.line);
+    h = lsel + '<table class="g"><thead><tr><th>Line</th><th>Name</th><th>Type</th><th>Seq</th><th>Equipment</th><th>Pulpits</th></tr></thead><tbody>' + LN.map(function(x){ return '<tr class="' + (x.code === S.line ? 'on' : '') + '" style="cursor:pointer" onclick="lpLine(\'' + x.code + '\')"><td><b>' + x.code + '</b></td><td>' + x.name + '</td><td>' + x.type + '</td><td>' + x.seq + '</td><td>' + x.eq.length + '</td><td>' + (PU[x.code] || []).length + '</td></tr>'; }).join('') + '</tbody></table>'
+      + '<h3 style="margin:12px 0 6px">Equipment of ' + l.code + ' <button class="btn btn-ghost btn-sm" onclick="lpEqAdd()"><i class="fa-solid fa-plus"></i> Add equipment</button></h3><table class="g" id="lpEq"><thead><tr><th>Seq</th><th>Equipment</th><th>Role</th><th>Used for</th></tr></thead><tbody>'
+      + l.eq.map(function(e){ return '<tr><td>' + e[2] + '</td><td>' + e[0] + '</td><td>' + B(e[1], e[1] === 'MILL' ? 'b-info' : e[1] === 'FURNACE' ? 'b-pend' : '') + '</td><td class="mut">' + ({MILL: 'the mill of Manual Sequencing and of the Charging screen\'s line', FURNACE: 'charging, capacity, zones and the furnace pulpit', STAND: 'a cobble names the stand', SHEAR: 'cut stations', COOLING_BED: 'grade-change note, bed queue', BOX: 'slow-cooling boxes'}[e[1]] || '') + '</td></tr>'; }).join('') + '</tbody></table>'; }
+  else if (S.tab === 'P'){ var ps = PU[S.line] || [], p = pul(); S.pul = p.code;
+    h = lsel + '<div class="grid2"><div><table class="g" id="lpPu"><thead><tr><th>Seq</th><th>Pulpit</th><th>Name</th><th>On the route</th><th>Wallboard</th><th>Processes</th></tr></thead><tbody>' + ps.map(function(x){ var ok1 = confirms(x) === 1;
+        return '<tr class="' + (x.code === p.code ? 'on' : '') + '" style="cursor:pointer" onclick="lpPul(\'' + x.code + '\')"><td>' + x.seq + '</td><td><b>' + x.code + '</b></td><td>' + x.name + '</td><td>' + (x.route ? 'yes' : B('OFF ROUTE', 'b-pend')) + '</td><td>' + (x.wall ? 'yes' : '—') + '</td><td>' + x.pr.length + (ok1 ? '' : ' ' + B('NO CONFIRMING PROCESS', 'b-hold')) + '</td></tr>'; }).join('') + '</tbody></table></div>'
+      + '<div><h3 style="margin:0 0 6px">' + S.line + ' · ' + p.name + ' — processes in order <button class="btn btn-ghost btn-sm" onclick="lpPrAdd()"><i class="fa-solid fa-plus"></i> Add process</button></h3><table class="g" id="lpPr"><thead><tr><th>#</th><th>Process</th><th>Operation</th><th>Acknowledged by</th><th>Event</th><th>Confirms</th><th>Temperatures</th><th></th></tr></thead><tbody>'
+      + p.pr.map(function(x, i){ return '<tr><td>' + (i + 1) + '</td><td><b>' + x.code + '</b> · ' + esc(x.name) + (x.mand ? '' : ' <span class="mut">(optional)</span>') + '</td><td>' + x.op + '</td><td>' + B(x.mode, x.mode === 'L2' ? 'b-info' : x.mode === 'NONE' ? '' : 'b-clr') + '</td><td>' + x.ev + '</td><td>' + (x.conf ? B('CONFIRMS', 'b-done') : '') + '</td><td>' + (x.temps ? B('STORED', 'b-pend') : '') + '</td>'
+        + '<td style="white-space:nowrap"><button class="btn btn-ghost btn-sm" onclick="lpMove(' + i + ',-1)" title="up">▲</button><button class="btn btn-ghost btn-sm" onclick="lpMove(' + i + ',1)" title="down">▼</button> <span class="lk" onclick="lpPrEdit(' + i + ')">edit</span></td></tr>'; }).join('') + '</tbody></table>'
+      + '<div style="font-size:11.5px;color:#6b7280;margin-top:6px">On the Pulpit screen the processes are acknowledged in this order; the one that confirms moves the entry to the next pulpit.</div></div></div>'; }
+  else if (S.tab === 'Z'){ var z = ZN[S.fur];
+    h = fsel + '<h3 style="margin:0 0 6px">Zones of ' + S.fur + ' <button class="btn btn-ghost btn-sm" onclick="lpZoneAdd()"><i class="fa-solid fa-plus"></i> Add zone</button></h3><table class="g" id="lpZn"><thead><tr><th>Zone</th><th>Name</th><th>Type</th><th>Level-2 tag</th><th class="num">Plausible from</th><th class="num">to °C</th></tr></thead><tbody>'
+      + z.map(function(r){ return '<tr><td><b>' + r[0] + '</b></td><td>' + r[1] + '</td><td>' + r[2] + '</td><td class="mono">' + r[3] + '</td><td class="num">' + n0(r[4]) + '</td><td class="num">' + n0(r[5]) + '</td></tr>'; }).join('') + '</tbody></table>'
+      + '<div style="font-size:11.5px;color:#6b7280;margin-top:6px">Each zone\'s readings are kept over time (Furnace screen trend and list); at discharge every zone\'s latest reading is stored for the billet with the pyrometer.</div>'; }
+  else { var cr = CP[S.fur].slice().sort(function(a, b){ return a[8] - b[8]; });
+    h = fsel + '<h3 style="margin:0 0 6px">Capacity rules of ' + S.fur + ' <button class="btn btn-ghost btn-sm" onclick="lpCapAdd()"><i class="fa-solid fa-plus"></i> Add rule</button></h3><table class="g" id="lpCp"><thead><tr><th>Priority</th><th>Section</th><th>Grade series</th><th>Length</th><th class="num">Max pieces</th><th class="num">Max t</th></tr></thead><tbody>'
+      + cr.map(function(r){ return '<tr><td>' + r[8] + '</td><td>' + secTxt(r) + '</td><td>' + (r[3] || 'any') + '</td><td>' + lenTxt(r) + '</td><td class="num">' + (r[6] != null ? r[6] : '—') + '</td><td class="num">' + r[7].toFixed(1) + '</td></tr>'; }).join('') + '</tbody></table>'
+      + '<div class="panel" style="margin-top:10px"><h3>Which rule applies? <small>the most specific matching rule — the lowest priority number — is used at charging</small></h3><div class="mgrid" style="grid-template-columns:110px 110px 140px 110px 120px"><div class="fld"><label for="ctS">Shape</label><select id="ctS"><option>SQ</option><option>RO</option><option>BLOOM</option></select></div><div class="fld"><label for="ctZ">Size (mm)</label><input type="number" id="ctZ" value="160"/></div>'
+      + '<div class="fld"><label for="ctG">Grade series</label><select id="ctG"><option value="">—</option><option>300 series</option><option>400 series</option></select></div><div class="fld"><label for="ctL">Length (m)</label><input type="number" step="0.1" id="ctL" value="12"/></div><div class="fld"><label>&nbsp;</label><button class="btn btn-primary btn-sm" id="ctB" onclick="lpCapTest()">Resolve</button></div></div><div id="ctR" style="margin-top:6px;font-size:13px"></div></div>'; }
+  $('lpBody').innerHTML = h;
+  $('lpK').innerHTML = [[LN.length, 'lines'], [Object.keys(PU).reduce(function(s, k){ return s + PU[k].length; }, 0), 'pulpits'], [Object.keys(PU).reduce(function(s, k){ return s + PU[k].reduce(function(a, p){ return a + p.pr.length; }, 0); }, 0), 'processes'], [Object.keys(ZN).reduce(function(s, k){ return s + ZN[k].length; }, 0), 'furnace zones'], [Object.keys(CP).reduce(function(s, k){ return s + CP[k].length; }, 0), 'capacity rules']]
+    .map(function(k){ return '<div class="k"><b>' + k[0] + '</b><span>' + k[1] + '</span></div>'; }).join('');
+  $('lpEv').innerHTML = '<table class="g"><thead><tr><th>When</th><th>Change</th><th>Detail</th><th>By</th></tr></thead><tbody>' + S.ev.slice(0, 8).map(function(e){ return '<tr><td>' + e[0] + '</td><td>' + B(e[1], 'b-info') + '</td><td>' + esc(e[2]) + '</td><td>' + e[3] + '</td></tr>'; }).join('') + '</tbody></table>';
+}
+render();
+})();
+</script>
+  </main>
+</div>
+
+<script>(function(){var REG={"ops-hub.html": {"t": "Operations hub", "i": "fa-industry"}, "charging.html": {"t": "Charging", "i": "fa-barcode"}, "furnace.html": {"t": "Furnace", "i": "fa-fire"}, "pulpit.html": {"t": "Pulpit", "i": "fa-desktop"}, "hot-out.html": {"t": "Hot-Out & Re-roll", "i": "fa-rotate-left"}, "cooling-bed.html": {"t": "Cooling Bed & Bundling", "i": "fa-ruler-combined"}, "virtual-id.html": {"t": "Virtual ID Register", "i": "fa-id-badge"}, "erp-queue.html": {"t": "ERP Posting Queue", "i": "fa-paper-plane"}, "downtime.html": {"t": "Downtime & OEE", "i": "fa-stopwatch"}, "shift-log.html": {"t": "Shift Log", "i": "fa-book"}, "ops-reports.html": {"t": "Mill Reports", "i": "fa-chart-column"}, "annealing.html": {"t": "Annealing & Pickling", "i": "fa-temperature-high"}, "abgm.html": {"t": "ABGM", "i": "fa-compact-disc"}, "bright-bar.html": {"t": "Bright Bar", "i": "fa-wand-magic-sparkles"}, "gmm.html": {"t": "Grinding Media Mill", "i": "fa-circle-dot"}, "master-pulpit-note.html": {"t": "Pulpit Notes", "i": "fa-note-sticky"}, "master-label-template.html": {"t": "Label Templates", "i": "fa-tag"}, "master-device.html": {"t": "Devices", "i": "fa-microchip"}, "master-line-pulpit.html": {"t": "Lines, Pulpits & Furnaces", "i": "fa-diagram-project"}};var KEY='opsOpenTabs';
+var here=(location.pathname.split('/').pop()||'ops-hub.html').toLowerCase();
+function ld(){try{return JSON.parse(sessionStorage.getItem(KEY))||[];}catch(e){return [];}}
+function sv(a){try{sessionStorage.setItem(KEY,JSON.stringify(a));}catch(e){}}
+var tabs=ld().filter(function(h){return REG[h];}); if(REG[here]&&tabs.indexOf(here)<0)tabs.push(here); sv(tabs);
+function render(){var bar=document.getElementById('tabbar');if(!bar)return;bar.innerHTML=tabs.map(function(h){var m=REG[h]||{t:h,i:'fa-file'};var a=h===here?' active':'';return '<div class="tab'+a+'" onclick="tabGo(\''+h+'\')"><i class="fa-solid '+m.i+' ti"></i><span class="tt">'+m.t+'</span><span class="tc" title="Close" onclick="tabClose(event,\''+h+'\')"><i class="fa-solid fa-xmark"></i></span></div>';}).join('');}
+window.tabGo=function(h){if(h!==here)location.href=h;};
+window.tabClose=function(e,h){e.stopPropagation();tabs=tabs.filter(function(x){return x!==h;});sv(tabs);if(h===here){location.href=tabs.length?tabs[tabs.length-1]:'ops-hub.html';}else{render();}};
+render();})();
+function grpToggle(h){var g=h.closest('.navgrp');if(!g)return;g.classList.toggle('collapsed');}
+function tab2(el){el.parentNode.querySelectorAll('span').forEach(function(s){s.classList.remove('on');});el.classList.add('on');}
+</script>
+</body>
+</html>
