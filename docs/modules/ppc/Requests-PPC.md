@@ -1,7 +1,7 @@
 # Request register — PPC module → the production-confirmation application
 
 ## PPC as a separate module (22-Oct-2026)
-PPC is now a separate module, built like the Quality module: its own tables `mes_ppc_*` in its own migration history, its own screens and backend. It reads the shared database and writes to the production-confirmation application only through the services that application's screens already use; the production-confirmation application and the Allocation application stay unchanged, because another client (Ambica) runs them as they are. This register therefore holds four change requests to the production-confirmation application — PPC-R-32 … PPC-R-35, each off by default or behaviour-identical for Ambica — and none to the Allocation application. Every earlier request (PPC-R-01 … PPC-R-31, ALC-R-05 … ALC-R-08) is withdrawn and kept below as history with where it went (`PPC-Data-Model.md` §21).
+PPC is now a separate module, built like the Quality module: its own tables `mes_ppc_*` in its own migration history, its own screens and backend. It reads the shared database and writes to the production-confirmation application only through the services that application's screens already use; the production-confirmation application and the Allocation application stay unchanged, because another client (Ambica) runs them as they are. This register therefore holds six change requests to the production-confirmation application — PPC-R-32 … PPC-R-35, PPC-R-39 and PPC-R-40 (PPC-R-36 … PPC-R-38 were raised in the build team's copy of this register), each off by default or behaviour-identical for Ambica — and none to the Allocation application. Every earlier request (PPC-R-01 … PPC-R-31, ALC-R-05 … ALC-R-08) is withdrawn and kept below as history with where it went (`PPC-Data-Model.md` §21).
 
 **Direction until 21-Oct-2026 (history):** the PPC design (`PPC-Data-Model.md`) is a platform design: every table lives in the production-confirmation application (`Bluemingo_MES`), so the whole design is raised here as change requests to the platform team; the Allocator receives four alignment items. Same rules as the other registers (append, one item = one ask, permanent ids, raise before the migration). Drafted 2026-09-15.
 
@@ -38,6 +38,20 @@ PPC is now a separate module, built like the Quality module: its own tables `mes
 **Why:** a JSW installation cannot use these paths as they are — they carry the casting-plan sheet PPC posts (§21.5), SMS batch arrival (§21.11), the one-time stock migration and the order forwarding (§21.7); every schedule builder resolves codes as "AMB-" + code (code).
 **Affects:** the five paths named; no table, no screen.
 **Ambica:** behaviour identical — Ambica's codes resolve to the same values from its master data.
+
+### PPC-R-39 — PPC scope flag on the attribute registry
+**Date:** 2026-12-08 · **From:** §35 (R-PPC-183) · **Status:** DRAFT
+**Ask:** one additive column on `mes_global_attributes`, `use_for_ppc boolean NOT NULL DEFAULT false`, mapped in the attribute master and shown there beside `use_for_qa` — the idiom of the table's other `use_for_*` flags. Nothing in the application reads it.
+**Why:** PPC's attribute set-up (`mes_ppc_object_attribute`) offers the attributes a plant uses for planning, as each other consumer's screen offers its own through its flag; without it the set-up offers every active attribute.
+**Affects:** the attribute master (one checkbox); no other screen, no behaviour.
+**Ambica:** unchanged — the column defaults to false and nothing reads it.
+
+### PPC-R-40 — Index on a lot's next operation
+**Date:** 2026-12-09 · **From:** §33 (R-PPC-180), §36.9 (R-PPC-213) · **Status:** DRAFT
+**Ask:** one index, `CREATE INDEX … ON mes_inventory (next_operation) WHERE active_status = 'ACTIVE'`. Nothing else changes.
+**Why:** PPC's material lists — the material available for scheduling, the Charging Pool, the release and billets by heat — read lots by their next operation, and `mes_inventory` has no index on it, so every list reads every lot.
+**Affects:** read speed only; no table, column, screen or behaviour.
+**Ambica:** unchanged — an index changes no behaviour.
 
 ---
 
