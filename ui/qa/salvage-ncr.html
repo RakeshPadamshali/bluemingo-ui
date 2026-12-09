@@ -178,6 +178,62 @@ table.tbl{width:100%;border-collapse:collapse;font-size:var(--fs-sm);}
 .alt-so .aso-row{color:var(--color-text-secondary);margin-top:2px;}
 .alt-so .aso-row b{color:var(--color-text-primary);}
 </style>
+<style id="rcq-style">
+/* Route changes, Quality's side (BR-UDX-26, UDX-F88 to F94; BR-UDX-18 note) and mass disposition (BR-SLV-12, SLV-F47 to F50).
+   Added for the route-change walkthrough; every class is prefixed rcq- so nothing existing is restyled. */
+.rcq-ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:1200;}
+.rcq-modal{background:#fff;border-radius:10px;width:1040px;max-width:95vw;max-height:94vh;display:flex;flex-direction:column;box-shadow:0 6px 28px rgba(0,0,0,.22);font-size:13px;color:#1f2d3d;}
+.rcq-modal.rcq-wide{width:1040px;}
+.rcq-tbl td.rcq-nw,.rcq-tbl th.rcq-nw{white-space:nowrap;}
+.rcq-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:12px 18px;border-bottom:1px solid #e3e8ee;}
+.rcq-head b{font-size:15px;} .rcq-head b i{color:var(--color-primary,#0a7ea4);margin-right:4px;}
+.rcq-sub{color:#6b7785;font-size:12px;margin-top:3px;line-height:1.4;}
+.rcq-x{border:0;background:transparent;font-size:20px;line-height:1;cursor:pointer;color:#6b7785;}
+.rcq-body{padding:12px 18px;overflow:auto;display:flex;flex-direction:column;gap:10px;}
+.rcq-foot{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:10px 18px;border-top:1px solid #e3e8ee;}
+.rcq-foot .rcq-mut{margin-right:auto;}
+.rcq-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.rcq-grid4{display:grid;grid-template-columns:1fr 1fr 1fr 1.4fr;gap:10px;}
+.rcq-fld label.rcq-l{display:block;font-size:11px;font-weight:600;color:#4a5866;text-transform:uppercase;letter-spacing:.3px;margin-bottom:4px;}
+.rcq-id{font-weight:400;color:#9aa5b1;text-transform:none;letter-spacing:0;margin-left:4px;font-size:11px;}
+.rcq-fld select,.rcq-fld input[type=text],.rcq-row select{width:100%;padding:6px 8px;border:1px solid #cfd8e1;border-radius:6px;font:inherit;font-size:12.5px;background:#fff;color:#1f2d3d;box-sizing:border-box;}
+.rcq-hint{font-size:11.5px;color:#6b7785;margin-top:4px;line-height:1.4;}
+.rcq-radios{display:flex;gap:16px;align-items:center;padding:6px 0;}
+.rcq-radios label{display:flex;gap:5px;align-items:center;font-size:13px;font-weight:500;cursor:pointer;}
+.rcq-strip{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
+.rcq-stg{border:1px solid #cfd8e1;border-radius:14px;padding:3px 10px;font-size:11.5px;background:#f7f9fb;white-space:nowrap;}
+.rcq-stg.reached{background:#eceff3;color:#9aa5b1;text-decoration:line-through;}
+.rcq-stg i{color:#8a6d00;margin-left:3px;font-size:10px;}
+.rcq-stg.chg{border-color:var(--color-primary,#0a7ea4);background:#e6f4fa;color:#0a5a75;font-weight:600;}
+.rcq-row{display:grid;grid-template-columns:150px 1fr 1fr 26px;gap:8px;align-items:center;margin-bottom:6px;}
+.rcq-link{border:0;background:none;color:var(--color-primary,#0a7ea4);cursor:pointer;font:inherit;font-size:12px;padding:0;}
+.rcq-del{border:0;background:none;color:#b42318;cursor:pointer;font-size:16px;line-height:1;}
+.rcq-lots{max-height:150px;overflow:auto;border:1px solid #e3e8ee;border-radius:6px;}
+.rcq-tbl{width:100%;border-collapse:collapse;font-size:12px;}
+.rcq-tbl th{background:#f0f4f7;text-align:left;font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.3px;color:#6b7785;padding:6px 8px;position:sticky;top:0;z-index:1;white-space:nowrap;}
+.rcq-tbl td{padding:5px 8px;border-top:1px solid #eef1f4;vertical-align:middle;}
+.rcq-tbl tr.rcq-off td{color:#9aa5b1;background:#fafbfc;}
+.rcq-tbl tr.rcq-grp td{background:#f7f9fb;font-weight:600;color:#4a5866;}
+.rcq-tbl td.rcq-num,.rcq-tbl th.rcq-num{text-align:right;font-variant-numeric:tabular-nums;}
+.rcq-tbl input[type=number]{width:74px;padding:3px 5px;border:1px solid #cfd8e1;border-radius:5px;text-align:right;font:inherit;font-size:12px;}
+.rcq-tbl tr.rcq-new td{background:#f1faf4;}
+.rcq-tbl .btn{padding:4px 9px;font-size:12px;height:auto;min-height:0;line-height:1.3;}
+.rcq-tbl th.rcq-wrap{white-space:normal;}
+.rcq-b{display:inline-block;padding:2px 8px;border-radius:4px;font-size:10.5px;font-weight:700;letter-spacing:.3px;white-space:nowrap;}
+.rcq-b.REQUESTED,.rcq-b.PROPOSED{background:#fff4e5;color:#9a5b00;}
+.rcq-b.APPLIED,.rcq-b.APPROVED,.rcq-b.PASS{background:#e7f6ec;color:#1b7a3a;}
+.rcq-b.REJECTED,.rcq-b.FAIL{background:#fdecec;color:#b42318;}
+.rcq-b.WITHDRAWN{background:#eef1f4;color:#6b7785;}
+.rcq-msg{padding:8px 10px;border-radius:6px;font-size:12.5px;line-height:1.45;}
+.rcq-msg.err{background:#fdecec;color:#8a1c12;} .rcq-msg.ok{background:#e7f6ec;color:#145c2c;} .rcq-msg.info{background:#eef6fb;color:#0a5a75;}
+.rcq-note{margin:6px 0 2px;padding:8px 10px;border-left:3px solid var(--color-primary,#0a7ea4);background:#eef6fb;border-radius:4px;font-size:12.5px;line-height:1.45;color:#0a3e52;}
+.rcq-note i{margin-right:5px;}
+.rcq-panel{border:1px solid #e3e8ee;border-radius:8px;overflow:auto;}
+.rcq-ph{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;background:#f7f9fb;font-weight:600;font-size:12.5px;}
+.rcq-ph i{color:var(--color-primary,#0a7ea4);margin-right:4px;}
+.rcq-mut{color:#6b7785;font-weight:400;font-size:11.5px;}
+.rcq-ref{display:inline-block;padding:1px 7px;border-radius:4px;background:#eef6fb;color:#0a5a75;font-weight:600;font-size:11.5px;}
+</style>
 </head>
 <body>
 <div class="app">
@@ -787,6 +843,340 @@ fill('fStatus',STATUSES); fill('fSev',SEVERITIES); fill('fDispo',Object.keys(DIS
 buildHead(); render();
 checkRaiseHandoff();                                        // fresh load (tab opened by the deep link)
 window.addEventListener('pageshow',checkRaiseHandoff);      // bfcache restore
+</script>
+<script>
+/* ===== Route changes, Quality's side (BR-UDX-26, UDX-F88 to UDX-F94) =====
+   Added for the route-change walkthrough; nothing above is changed. Names are prefixed rcq / RCQ_.
+   Sample data: sales order SO-91702, TUV Forge, 304L, PSN QDQA06_311 r2; line 10 is RO 40, lines 30 and 40 are WR 8 (wire rod coil).
+   A request is written to Planning's route change (mes_ppc_route_change, origin QUALITY, status REQUESTED)
+   through Planning's service; Planning previews it and applies or rejects it, and the outcome returns on the panel. */
+var RCQ_SO='SO-91702';
+var RCQ_USER='Quality · A. Rao';                 /* the signed-in requester in this walkthrough */
+var RCQ_ROUTE=[
+ {seq:10,unit:'CCM1',op:'casting',mand:true},
+ {seq:20,unit:'C_BLTYRD',op:'billet inspection',mand:true},
+ {seq:30,unit:'ABGM',op:'billet grinding',mand:false},
+ {seq:40,unit:'BRM1',op:'rolling',mand:true},
+ {seq:50,unit:'PKL1',op:'pickling',mand:false},
+ {seq:60,unit:'BAF1',op:'annealing',mand:false},
+ {seq:70,unit:'BAF1FGYD',op:'final inspection',mand:true}];
+var RCQ_KINDS=[['ADD','Add'],['REMOVE','Remove'],['SUBSTITUTE','Substitute'],['REORDER','Reorder (move)'],['REPEAT','Repeat'],['REPLACE','Replace']];
+var RCQ_ADD_OPS=['ABGM · billet grinding','PKL1 · pickling','BAF1 · annealing'];
+var RCQ_SUBST={30:['MBG · manual billet grinding'],50:['PKL2 · pickling'],60:['BAF2 · annealing']};
+var RCQ_PATHS=['Process path SR-WR1 · no billet grinding','Process path SR-WR2A · annealed twice (routing RTG-081)'];
+function rcqLot(h,t,at,x){var l={heat:'2627-'+h,uid:'B04'+h.slice(-4),t:t,at:at};if(x)for(var k in x)l[k]=x[k];return l;}
+/* Order lines of SO-91702: what is cast, the parts of the casting production order and the lots with the last stage each has reached (at) */
+var RCQ_LINES={
+ 'SO-91702 / 10':{desc:'RO 40 · 1,000 t · 600 t cast (150 t at ABGM, 450 t waiting) · 400 t not cast',uncast:true,parts:[],lots:[],
+   lotsNote:'The cast lots of this line are not in this prototype\'s sample data — use scope Line or Part here.'},
+ 'SO-91702 / 30':{desc:'WR 8 · 1,000 t · part 1 cast — heats 2627-01131…01140, 500 t, at billet inspection · part 2 not cast',uncast:true,
+   parts:[{id:'1',label:'Part 1 — 500 t · cast, heats 2627-01131…01140 at billet inspection',reached:20},
+          {id:'2',label:'Part 2 — 500 t · not cast · own route version 2 (RC-2627-0029)',reached:0}],
+   lots:[rcqLot('01131',47,30,{st:'Released to BRM1 by UD-2627-0457 — ABGM skipped'}),rcqLot('01132',51,20),rcqLot('01133',50,20),
+         rcqLot('01134',49,30,{st:'Released to BRM1 by UD-2627-0458 — ABGM skipped'}),rcqLot('01135',53,20),rcqLot('01136',50,20),
+         rcqLot('01137',50,20),rcqLot('01138',50,20),rcqLot('01139',50,20),rcqLot('01140',50,20)]},
+ 'SO-91702 / 40':{desc:'WR 8 · 20 heats cast — 12 annealed at BAF1 (2627-01151…01162), 8 pickled and waiting for BAF1 (2627-01163…01170)',uncast:false,parts:[],
+   lots:(function(){var a=[],i;for(i=1151;i<=1170;i++)a.push(rcqLot('0'+i,50,i<=1162?60:50,{hard:i<=1156?'FAIL':(i<=1162?'PASS':'')}));return a;})()}
+};
+function rcqEl(id){return document.getElementById(id);}
+function rcqEsc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function rcqStage(seq){for(var i=0;i<RCQ_ROUTE.length;i++)if(RCQ_ROUTE[i].seq==seq)return RCQ_ROUTE[i];return null;}
+function rcqStageTxt(seq){var s=rcqStage(seq);return s?s.seq+' '+s.unit:'—';}
+function rcqNow(){var m=RCQ_T.m;RCQ_T.m+=5;return RCQ_T.d+' '+String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');}
+function rcqScopeName(s){return s==='LINE'?'Line':s==='PART'?'Part':'Lots';}
+function rcqScopeTxt(r){if(r.scope==='LINE')return 'Line';if(r.scope==='PART')return r.part;
+  return (r.lots.length>3?r.lots.length+' lots ('+r.lots[0]+' … '+r.lots[r.lots.length-1]+')':r.lots.join(', '));}
+function rcqChangeTxt(c){var s=rcqStageTxt(c.seq),o=(c.op||'').split(' · ')[0];
+  switch(c.kind){case 'ADD':return 'Add '+o+' after '+s;case 'REMOVE':return 'Remove '+s;case 'SUBSTITUTE':return 'Substitute '+s+' → '+o;
+    case 'REORDER':return 'Move '+s+' after '+rcqStageTxt(c.after);case 'REPEAT':return 'Repeat '+s+' → '+rcqPassTxt(c.seq);
+    case 'REPLACE':return 'Replace from '+s+' → '+(c.path||'').split(' · ')[0];}
+  return c.kind+' '+s;}
+function rcqPassTxt(seq){var s=rcqStage(seq);return s?s.seq+'a · '+s.unit+' '+s.op+' · pass 2':'pass 2';}
+function rcqOutcome(r){if(r.status==='APPLIED')return r.outcome||('Applied '+(r.decidedAt||''));
+  if(r.status==='REJECTED')return 'Rejected by Planning — '+(r.note||'');
+  if(r.status==='WITHDRAWN')return 'Withdrawn by '+(r.decidedBy||RCQ_USER)+' · '+(r.decidedAt||'');
+  return 'With Planning — preview, then apply or reject';}
+function rcqPanelHtml(hl,noHead){
+  var rows=RCQ_REQS.map(function(r){
+    return '<tr class="'+(hl===r.no?'rcq-new':'')+'" data-rc="'+r.no+'"><td class="rcq-nw"><b>'+r.no+'</b></td><td class="rcq-nw">'+rcqEsc(r.line)+'</td><td>'+rcqEsc(rcqScopeTxt(r))+'</td><td>'+
+      r.changes.map(function(c){return rcqEsc(rcqChangeTxt(c));}).join('<br>')+'</td><td>'+rcqEsc(r.reason)+'</td><td class="rcq-nw">'+rcqEsc(r.by||'Quality')+'<br><span class="rcq-mut">'+rcqEsc(r.at)+(r.from?' · '+rcqEsc(r.from):'')+'</span></td>'+
+      '<td class="rcq-nw"><span class="rcq-b '+r.status+'">'+r.status+'</span></td><td>'+rcqEsc(rcqOutcome(r))+'</td><td>'+
+      (r.status==='REQUESTED'?'<button class="btn btn-ghost btn-sm rcq-wd" onclick="rcqWithdraw(\''+r.no+'\')" title="The requester may withdraw a request not yet decided (BR-UDX-26)">Withdraw</button>':'')+'</td></tr>';}).join('');
+  return '<div class="rcq-panel" title="UDX-F94 · Route change request panel (BR-UDX-26)">'+(noHead?'':'<div class="rcq-ph"><span><i class="fa-solid fa-route"></i>Route change requests — '+RCQ_SO+'</span><span class="rcq-mut">origin QUALITY · Planning applies or rejects</span></div>')+
+    '<table class="rcq-tbl"><thead><tr><th>Request</th><th>Order line</th><th>Scope</th><th>Change</th><th>Reason</th><th>Requested by</th><th>Status</th><th>Outcome</th><th></th></tr></thead><tbody>'+
+    (rows||'<tr><td colspan="9" class="rcq-mut">No route change requests.</td></tr>')+'</tbody></table></div>';
+}
+/* ---- the dialog ---- */
+var rcqSt=null;
+function rcqOpen(ctx){
+  rcqSt={line:ctx.line,from:ctx.from,scope:ctx.scope||'LINE',part:'',lots:{},tick0:ctx.tick||[],rows:[{kind:'REMOVE',seq:'',op:'',after:'',path:''}],msg:null,hl:null};
+  (ctx.tick||[]).forEach(function(u){rcqSt.lots[u]=true;});
+  var old=rcqEl('rcqOv');if(old)old.remove();
+  var ov=document.createElement('div');ov.className='rcq-ov';ov.id='rcqOv';
+  ov.innerHTML='<div class="rcq-modal" role="dialog" aria-modal="true" aria-label="Request route change">'+
+   '<div class="rcq-head"><div><b><i class="fa-solid fa-route"></i>Request route change</b><div class="rcq-sub">'+rcqEsc(ctx.ctxTxt)+' — written to Planning\'s route change (origin QUALITY, status REQUESTED); Planning previews it and applies or rejects it, because it moves production orders and plans (BR-UDX-26)</div></div>'+
+   '<button class="rcq-x" aria-label="Close" onclick="rcqClose()">&times;</button></div>'+
+   '<div class="rcq-body">'+
+    '<div class="rcq-grid"><div class="rcq-fld"><label class="rcq-l">Order line <span class="rcq-id">UDX-F88</span></label><select id="rcqLine" onchange="rcqSet(\'line\',this.value)">'+
+      Object.keys(RCQ_LINES).map(function(k){return '<option'+(k===rcqSt.line?' selected':'')+'>'+k+'</option>';}).join('')+'</select><div class="rcq-hint" id="rcqLineHint"></div></div>'+
+    '<div class="rcq-fld"><label class="rcq-l">Scope <span class="rcq-id">UDX-F89</span></label><div class="rcq-radios">'+
+      [['LINE','Line'],['PART','Part'],['LOTS','Lots']].map(function(s){return '<label><input type="radio" name="rcqScope" value="'+s[0]+'"'+(s[0]===rcqSt.scope?' checked':'')+' onchange="rcqSet(\'scope\',this.value)"> '+s[1]+'</label>';}).join('')+
+      '</div><div class="rcq-hint" id="rcqScopeHint"></div></div></div>'+
+    '<div class="rcq-fld" id="rcqPartBox"></div><div class="rcq-fld" id="rcqLotsBox"></div>'+
+    '<div class="rcq-fld"><label class="rcq-l">Route of the order line — stages for this scope</label><div class="rcq-strip" id="rcqStrip"></div></div>'+
+    '<div class="rcq-fld"><label class="rcq-l">Changes — kind · stage · operation / position <span class="rcq-id">UDX-F92</span></label><div id="rcqRows"></div><button type="button" class="rcq-link" id="rcqAddRow" onclick="rcqAddRow()">+ Add a change</button></div>'+
+    '<div class="rcq-fld"><label class="rcq-l">Reason * <span class="rcq-id">UDX-F93</span></label><input type="text" id="rcqReason" placeholder="e.g. surface consistently clean — grinding not required"></div>'+
+    '<div id="rcqMsg"></div><div id="rcqPanelBox"></div>'+
+   '</div><div class="rcq-foot"><span class="rcq-mut">Privileged action ROUTE_CHANGE_REQUEST · one request per order line</span><button class="btn btn-ghost" onclick="rcqClose()">Close</button>'+
+   '<button class="btn btn-primary" id="rcqSubmit" onclick="rcqSubmit()"><i class="fa-solid fa-paper-plane"></i> Submit request</button></div></div>';
+  document.body.appendChild(ov);
+  rcqRender();
+}
+function rcqClose(){var o=rcqEl('rcqOv');if(o)o.remove();rcqSt=null;if(typeof rcqAfter==='function')rcqAfter();}
+function rcqSet(k,v){rcqSt[k]=v;if(k==='line'){rcqSt.part='';rcqSt.lots={};(RCQ_LINES[v]||{lots:[]}).lots.forEach(function(l){if(rcqSt.tick0.indexOf(l.uid)>=0)rcqSt.lots[l.uid]=true;});}rcqSt.msg=null;rcqRender();}
+function rcqReached(){var L=RCQ_LINES[rcqSt.line];if(!L)return 0;
+  if(rcqSt.scope==='LINE')return (L.uncast||!L.lots.length)?0:Math.min.apply(null,L.lots.map(function(l){return l.at;}));
+  if(rcqSt.scope==='PART'){var p=L.parts.filter(function(x){return x.id===rcqSt.part;})[0];return p?p.reached:0;}
+  var sel=L.lots.filter(function(l){return rcqSt.lots[l.uid];});return sel.length?Math.max.apply(null,sel.map(function(l){return l.at;})):0;}
+/* a stage is offered only when the material in scope has not reached it; a mandatory stage is neither removed nor substituted */
+function rcqWhyNot(kind,seq,reached){var s=rcqStage(seq);if(!s)return 'unknown';
+  if(kind==='ADD')return s.seq<reached?'already passed':'';
+  if(s.seq<=reached)return 'already reached';
+  if((kind==='REMOVE'||kind==='SUBSTITUTE')&&s.mand)return 'mandatory stage';
+  return '';}
+function rcqOpt(v,label,sel,dis){return '<option value="'+rcqEsc(v)+'"'+(dis?' disabled':'')+(String(v)===String(sel)&&!dis?' selected':'')+'>'+rcqEsc(label)+'</option>';}
+function rcqRowHtml(r,i,reached){
+  if(r.seq&&rcqWhyNot(r.kind,r.seq,reached))r.seq='';
+  var lab=r.kind==='ADD'?'Insert after':r.kind==='REPLACE'?'Replace from':'Stage';
+  var kinds='<select class="rcq-kind" aria-label="Kind" onchange="rcqRow('+i+',\'kind\',this.value)">'+RCQ_KINDS.map(function(k){return rcqOpt(k[0],k[1],r.kind,false);}).join('')+'</select>';
+  var st='<select class="rcq-stage" aria-label="'+lab+'" onchange="rcqRow('+i+',\'seq\',this.value)"><option value="">'+lab+' …</option>'+
+    RCQ_ROUTE.map(function(s){var why=rcqWhyNot(r.kind,s.seq,reached);return rcqOpt(s.seq,s.seq+' '+s.unit+' · '+s.op+(why?' — '+why:''),r.seq,!!why);}).join('')+'</select>';
+  var ex;
+  if(r.kind==='ADD')ex='<select class="rcq-op" aria-label="Operation to add" onchange="rcqRow('+i+',\'op\',this.value)"><option value="">Operation to add …</option>'+RCQ_ADD_OPS.map(function(o){return rcqOpt(o,o,r.op,false);}).join('')+'</select>';
+  else if(r.kind==='SUBSTITUTE'){var alt=RCQ_SUBST[r.seq]||[];ex='<select class="rcq-op" aria-label="In its place" onchange="rcqRow('+i+',\'op\',this.value)"'+(alt.length?'':' disabled')+'><option value="">'+(r.seq?'In its place …':'Choose the stage first')+'</option>'+alt.map(function(o){return rcqOpt(o,o,r.op,false);}).join('')+'</select>';}
+  else if(r.kind==='REORDER')ex='<select class="rcq-op" aria-label="Move after" onchange="rcqRow('+i+',\'after\',this.value)"><option value="">Move after …</option>'+RCQ_ROUTE.filter(function(s){return s.seq>=reached&&String(s.seq)!==String(r.seq);}).map(function(s){return rcqOpt(s.seq,'after '+s.seq+' '+s.unit,r.after,false);}).join('')+'</select>';
+  else if(r.kind==='REPLACE')ex='<select class="rcq-op" aria-label="Routing or process path" onchange="rcqRow('+i+',\'path\',this.value)"><option value="">Routing / process path …</option>'+RCQ_PATHS.map(function(o){return rcqOpt(o,o,r.path,false);}).join('')+'</select>';
+  else if(r.kind==='REPEAT')ex='<span class="rcq-hint">A further pass, planned as a stage of its own'+(r.seq?' — '+rcqPassTxt(r.seq):' (pass 2)')+' — with its own production order, confirmed as an ordinary operation, no NCR</span>';
+  else ex='<span class="rcq-hint">The stage is skipped for the material in scope — recorded with the reason</span>';
+  return '<div class="rcq-row" data-i="'+i+'">'+kinds+st+ex+(rcqSt.rows.length>1?'<button type="button" class="rcq-del" title="Remove this change" onclick="rcqDelRow('+i+')">&times;</button>':'<span></span>')+'</div>';
+}
+function rcqRow(i,k,v){var r=rcqSt.rows[i];r[k]=v;if(k==='kind'){r.op='';r.after='';r.path='';}if(k==='seq'&&r.kind==='SUBSTITUTE')r.op='';rcqSt.msg=null;rcqRender();}
+function rcqAddRow(){rcqSt.rows.push({kind:'ADD',seq:'',op:'',after:'',path:''});rcqSt.msg=null;rcqRender();}
+function rcqDelRow(i){rcqSt.rows.splice(i,1);rcqRender();}
+function rcqTick(u,on){if(on)rcqSt.lots[u]=true;else delete rcqSt.lots[u];rcqSt.msg=null;rcqRender();}
+function rcqTickGrp(at,on){(RCQ_LINES[rcqSt.line].lots||[]).forEach(function(l){if(l.at==at){if(on)rcqSt.lots[l.uid]=true;else delete rcqSt.lots[l.uid];}});rcqSt.msg=null;rcqRender();}
+function rcqLotsHtml(L){
+  var groups={};L.lots.forEach(function(l){(groups[l.at]=groups[l.at]||[]).push(l);});
+  var h='<div class="rcq-lots"><table class="rcq-tbl"><thead><tr><th></th><th>Lot</th><th>Heat</th><th class="rcq-num">Weight (t)</th><th>Last stage reached</th><th>Note</th></tr></thead><tbody>';
+  Object.keys(groups).sort(function(a,b){return a-b;}).forEach(function(k){var g=groups[k],all=g.every(function(l){return rcqSt.lots[l.uid];});
+    h+='<tr class="rcq-grp"><td><input type="checkbox" class="rcq-grpbox" data-at="'+k+'"'+(all?' checked':'')+' onchange="rcqTickGrp('+k+',this.checked)" aria-label="Tick every lot at '+rcqStageTxt(k)+'"></td><td colspan="5">At '+rcqStageTxt(k)+' · '+rcqStage(k).op+' — '+g.length+' lot(s), '+g.reduce(function(s,l){return s+l.t;},0)+' t</td></tr>';
+    g.forEach(function(l){h+='<tr><td><input type="checkbox" class="rcq-lotbox" data-uid="'+l.uid+'"'+(rcqSt.lots[l.uid]?' checked':'')+' onchange="rcqTick(\''+l.uid+'\',this.checked)"></td><td><b>'+l.uid+'</b></td><td>'+l.heat+'</td><td class="rcq-num">'+l.t+'</td><td>'+rcqStageTxt(l.at)+'</td><td>'+rcqEsc(l.st||(l.hard?'Hardness '+l.hard:''))+'</td></tr>';});});
+  var sel=L.lots.filter(function(l){return rcqSt.lots[l.uid];});
+  return h+'</tbody></table></div><div class="rcq-hint">'+sel.length+' lot(s) ticked · '+sel.reduce(function(s,l){return s+l.t;},0)+' t — the selected lot is ticked by default</div>';
+}
+function rcqRender(){
+  if(!rcqSt)return;
+  var L=RCQ_LINES[rcqSt.line]||{parts:[],lots:[]},reached=rcqReached();
+  rcqEl('rcqLineHint').textContent=L.desc||'';
+  rcqEl('rcqScopeHint').textContent={LINE:'All the line\'s material not yet at the changed stage, cast or not',PART:'One part of the line\'s casting production order',LOTS:'The lots chosen, ahead of the stage to change'}[rcqSt.scope];
+  var pb=rcqEl('rcqPartBox');
+  if(rcqSt.scope==='PART'){pb.style.display='';pb.innerHTML='<label class="rcq-l">Part <span class="rcq-id">UDX-F90</span></label>'+(L.parts.length?
+    '<select id="rcqPart" onchange="rcqSet(\'part\',this.value)"><option value="">Choose a part …</option>'+L.parts.map(function(p){return rcqOpt(p.id,p.label,rcqSt.part,false);}).join('')+'</select>':
+    '<div class="rcq-msg info">The casting production order of this line is not split — a part is made by splitting it in Planning.</div>');}
+  else{pb.style.display='none';pb.innerHTML='';}
+  var lb=rcqEl('rcqLotsBox');
+  if(rcqSt.scope==='LOTS'){lb.style.display='';lb.innerHTML='<label class="rcq-l">Lots <span class="rcq-id">UDX-F91</span></label>'+(L.lots.length?rcqLotsHtml(L):'<div class="rcq-msg info">'+rcqEsc(L.lotsNote||'No lots.')+'</div>');}
+  else{lb.style.display='none';lb.innerHTML='';}
+  var chg={};rcqSt.rows.forEach(function(r){if(r.seq)chg[r.seq]=1;});
+  rcqEl('rcqStrip').innerHTML=RCQ_ROUTE.map(function(s){var gone=s.seq<=reached;
+    return '<span class="rcq-stg'+(gone?' reached':'')+(chg[s.seq]?' chg':'')+'" data-seq="'+s.seq+'" title="'+(gone?'Reached by the material in scope — history, not offered':'Not reached — may change')+(s.mand?' · mandatory: not removed or substituted':'')+'">'+s.seq+' '+s.unit+' · '+s.op+(s.mand?'<i class="fa-solid fa-lock"></i>':'')+'</span>';}).join('')+
+    '<div class="rcq-hint" style="width:100%">'+(reached?'The material in scope has reached '+rcqStageTxt(reached)+' — that stage and earlier ones are history and are not offered.':'The material in scope has not reached any stage — every stage may change.')+' <i class="fa-solid fa-lock"></i> mandatory stage.</div>';
+  rcqEl('rcqRows').innerHTML=rcqSt.rows.map(function(r,i){return rcqRowHtml(r,i,reached);}).join('');
+  rcqEl('rcqMsg').innerHTML=rcqSt.msg?'<div class="rcq-msg '+rcqSt.msg[0]+'">'+rcqSt.msg[1]+'</div>':'';
+  rcqEl('rcqPanelBox').innerHTML=rcqPanelHtml(rcqSt.hl);
+}
+function rcqSubmit(){
+  var L=RCQ_LINES[rcqSt.line],reason=(rcqEl('rcqReason').value||'').trim(),reached=rcqReached(),err=null;
+  var lots=L.lots.filter(function(l){return rcqSt.lots[l.uid];}).map(function(l){return l.uid;});
+  if(rcqSt.scope==='PART'&&!rcqSt.part)err=L.parts.length?'Choose the part of the casting production order (UDX-F90).':'This line has no parts — split its casting production order in Planning first.';
+  if(!err&&rcqSt.scope==='LOTS'&&!lots.length)err='Tick at least one lot (UDX-F91).';
+  if(!err)rcqSt.rows.some(function(r,i){var n='Change '+(i+1)+': ';
+    if(!r.seq){err=n+'choose the stage.';return true;}
+    var why=rcqWhyNot(r.kind,r.seq,reached);if(why){err=n+rcqStageTxt(r.seq)+' — '+why+'.';return true;}
+    if((r.kind==='ADD'||r.kind==='SUBSTITUTE')&&!r.op){err=n+'choose the operation.';return true;}
+    if(r.kind==='REORDER'&&!r.after){err=n+'choose where the stage moves.';return true;}
+    if(r.kind==='REPLACE'&&!r.path){err=n+'choose the routing or process path.';return true;}
+    return false;});
+  if(!err&&!reason)err='Enter the reason — it is mandatory (UDX-F93).';
+  if(err){rcqSt.msg=['err',rcqEsc(err)];rcqRender();mesToast(err,'err');return;}
+  var open=RCQ_REQS.filter(function(r){return r.status==='REQUESTED'&&r.line===rcqSt.line&&r.scope===rcqSt.scope;})[0];
+  if(open){var t='Refused — '+open.no+' is open for '+open.line+', scope '+rcqScopeName(open.scope)+'. A further request for the same line and scope waits until Planning decides it or it is withdrawn.';
+    rcqSt.msg=['err',rcqEsc(t)];rcqRender();mesToast(t,'err');return;}
+  var part=rcqSt.scope==='PART'?L.parts.filter(function(p){return p.id===rcqSt.part;})[0]:null;
+  var r={no:'RC-2627-'+String(RCQ_FREE.shift()).padStart(4,'0'),line:rcqSt.line,scope:rcqSt.scope,part:part?part.label.split(' · ')[0]:'',lots:rcqSt.scope==='LOTS'?lots:[],
+    changes:rcqSt.rows.map(function(x){return {kind:x.kind,seq:+x.seq,op:x.op,after:x.after?+x.after:'',path:x.path};}),
+    reason:reason,origin:'QUALITY',from:rcqSt.from,by:RCQ_USER,at:rcqNow(),status:'REQUESTED'};
+  RCQ_REQS.unshift(r);
+  rcqSt.hl=r.no;
+  rcqSt.msg=['ok','<b>'+r.no+'</b> created — status REQUESTED · '+rcqEsc(r.line)+' · '+rcqEsc(rcqScopeTxt(r))+' · '+rcqEsc(r.changes.map(rcqChangeTxt).join('; '))+'. Planning previews it and applies or rejects it; the outcome returns on this panel.'];
+  rcqEl('rcqReason').value='';
+  rcqRender();
+  mesToast('Route change '+r.no+' requested — Planning to apply','ok');
+  if(typeof rcqAfter==='function')rcqAfter();
+}
+function rcqWithdraw(no){var r=RCQ_REQS.filter(function(x){return x.no===no;})[0];if(!r||r.status!=='REQUESTED')return;
+  r.status='WITHDRAWN';r.decidedAt=rcqNow();
+  if(rcqSt){rcqSt.msg=['info',no+' withdrawn — a new request for '+rcqEsc(r.line)+', scope '+rcqScopeName(r.scope)+', may now be raised.'];rcqRender();}
+  mesToast('Route change '+no+' withdrawn','ok');
+  if(typeof rcqAfter==='function')rcqAfter();}
+/* ---- Salvage & NCR: NCR-2627-0102 (SO-91702 / 40, hardness after BAF1) — mass disposition (BR-SLV-12, SLV-F47 to SLV-F50)
+   and Request route change from the NCR (BR-UDX-26). The two NCRs are pushed after the page's own rows; existing rows,
+   dialogs and actions are unchanged — the only guard added is on the single disposition of an NCR that carries a mass disposition. ---- */
+var RCQ_REQS=[
+ {no:'RC-2627-0031',line:'SO-91702 / 10',scope:'LINE',part:'',lots:[],changes:[{kind:'REMOVE',seq:30}],reason:'No further grinding needed',
+  origin:'QUALITY',from:'Usage Decision',by:'Quality · A. Rao',at:'22-Oct-2026 09:40',status:'REQUESTED'},
+ {no:'RC-2627-0029',line:'SO-91702 / 30',scope:'PART',part:'Part 2 — 500 t',lots:[],changes:[{kind:'REMOVE',seq:30}],reason:'half the order needs no grinding',
+  origin:'QUALITY',from:'',by:'Quality',at:'19-Oct-2026 17:20',status:'APPLIED',decidedAt:'20-Oct-2026 10:05',decidedBy:'PPC · S. Iyer',outcome:'Applied 20-Oct-2026 10:05 by PPC · S. Iyer — part 2 on route version 2, ABGM removed'}];
+var RCQ_FREE=[33,34,35,36,37,38,39,40];          /* the first request raised here is RC-2627-0033 */
+var RCQ_T={d:'22-Oct-2026',m:11*60+15};           /* requests raised here are stamped from 22-Oct-2026 11:15 */
+NCRS.push(
+ {no:'NCR-2627-0099',date:'21-Oct 14:05',src:'Inspection',ref:'INS-2627-0688',heat:'2627-01159',grade:'304L',uid:'B041159',stage:'BAF1 (annealing)',against:'Operation',cat:'Surface',sev:'Minor',
+  issue:'Scale patches after annealing — reinspect at final inspection',dispo:'Reinspect',target:'',qtyIn:50,qtyOut:50,status:'DISPOSITIONED',line:'SO-91702 / 40',rcq:true},
+ {no:'NCR-2627-0102',date:'22-Oct 07:50',src:'Test',ref:'TST-2627-1151',heat:'2627-01151',grade:'304L',uid:'B041151',stage:'BAF1 (annealing)',against:'Operation',cat:'Mechanical',sev:'Major',
+  issue:'Hardness above TDC max after annealing — 6 heats of SO-91702 / 40 (2627-01151…01156, 300 t)',dispo:'',target:'',qtyIn:0,qtyOut:0,status:'OPEN',line:'SO-91702 / 40',rcq:true,
+  ncHeats:['2627-01151','2627-01152','2627-01153','2627-01154','2627-01155','2627-01156']});
+/* batches already under an open disposition: shown in the mass disposition but cannot be chosen (BR-SLV-12) */
+var MSV_OPEN={'B041159':'Reinspect — NCR-2627-0099'};
+var MSV_SEQ=14,SLV_SEQ=141,MPO_SEQ=861,MSV_RUNS={},msvSt=null;
+var MSV_TARGETS=['BAF1 (annealing)','PKL1 (pickling)','ABGM (billet grinding)','BRM1 (rolling)'];
+function rcqOpenForNcr(i){var r=NCRS[i];
+  rcqOpen({line:r.line,from:r.no,ctxTxt:'From '+r.no+' · '+r.line+' · heat '+r.heat,scope:'LOTS',tick:[]});}
+function rcqAfter(){}
+/* ---- mass disposition ---- */
+function msvRows(){var L=RCQ_LINES[msvSt.line]||{lots:[]},r=NCRS[msvSt.i],nc=r.ncHeats||[r.heat];
+  return L.lots.filter(function(l){return l.at==msvSt.stage&&(msvSt.heat==='ALL'||(msvSt.heat==='NC'?nc.indexOf(l.heat)>=0:l.heat===msvSt.heat));});}
+function msvQ(l){if(!msvSt.q[l.uid])msvSt.q[l.uid]={qin:l.t,qout:+(l.t*0.996).toFixed(2)};return msvSt.q[l.uid];}
+function msvOpen(i){
+  var r=NCRS[i];
+  if(!(r.status==='OPEN'||r.status==='UNDER REVIEW')){mesToast('Mass disposition — only while the NCR is OPEN or UNDER REVIEW','warn');return;}
+  msvSt={i:i,line:r.line,heat:'NC',stage:60,dispo:'',target:'',down:'',remarks:'',sel:{},q:{},msg:null};
+  (RCQ_LINES[r.line]||{lots:[]}).lots.forEach(function(l){if((r.ncHeats||[r.heat]).indexOf(l.heat)>=0&&!MSV_OPEN[l.uid])msvSt.sel[l.uid]=true;});
+  var old=rcqEl('msvOv');if(old)old.remove();
+  var ov=document.createElement('div');ov.className='rcq-ov';ov.id='msvOv';
+  ov.innerHTML='<div class="rcq-modal rcq-wide" role="dialog" aria-modal="true" aria-label="Mass disposition">'+
+   '<div class="rcq-head"><div><b><i class="fa-solid fa-layer-group"></i>Mass disposition — '+r.no+'</b><div class="rcq-sub">One disposition applied to several batches: one salvage record per batch with its own quantities and loss, all under one reference; each record is approved on its own (BR-SLV-12)</div></div>'+
+   '<button class="rcq-x" aria-label="Close" onclick="msvClose()">&times;</button></div>'+
+   '<div class="rcq-body">'+
+    '<div class="rcq-grid4"><div class="rcq-fld"><label class="rcq-l">Order line <span class="rcq-id">SLV-F47</span></label><select id="msvLine" onchange="msvSet(\'line\',this.value)">'+Object.keys(RCQ_LINES).map(function(k){return rcqOpt(k,k,msvSt.line,false);}).join('')+'</select></div>'+
+    '<div class="rcq-fld"><label class="rcq-l">Heat <span class="rcq-id">SLV-F47</span></label><select id="msvHeat" onchange="msvSet(\'heat\',this.value)"></select></div>'+
+    '<div class="rcq-fld"><label class="rcq-l">Stage <span class="rcq-id">SLV-F47</span></label><select id="msvStage" onchange="msvSet(\'stage\',this.value)">'+RCQ_ROUTE.filter(function(s){return s.seq>=20;}).map(function(s){return rcqOpt(s.seq,s.seq+' '+s.unit+' · '+s.op,msvSt.stage,false);}).join('')+'</select></div>'+
+    '<div class="rcq-fld"><label class="rcq-l">Reference <span class="rcq-id">SLV-F50</span></label><div style="padding:6px 0"><span class="rcq-ref">MSV-2627-'+String(MSV_SEQ).padStart(4,'0')+'</span> <span class="rcq-mut">assigned on apply</span></div></div></div>'+
+    '<div class="rcq-fld"><label class="rcq-l">Batches <span class="rcq-id">SLV-F48 · SLV-F49</span></label><div id="msvList"></div></div>'+
+    '<div class="rcq-grid4"><div class="rcq-fld"><label class="rcq-l">Disposition *</label><select id="msvDispo" onchange="msvSet(\'dispo\',this.value)"></select></div>'+
+    '<div class="rcq-fld" id="msvTargetBox"></div><div class="rcq-fld" id="msvDownBox"></div>'+
+    '<div class="rcq-fld"><label class="rcq-l">Remarks</label><input type="text" id="msvRemarks" placeholder="e.g. re-anneal at BAF1 — full cycle"></div></div>'+
+    '<div id="msvMsg"></div>'+
+   '</div><div class="rcq-foot"><span class="rcq-mut" id="msvCount"></span><button class="btn btn-ghost" onclick="msvClose()">Cancel</button>'+
+   '<button class="btn btn-primary" id="msvApply" onclick="msvApply()"><i class="fa-solid fa-layer-group"></i> Apply mass disposition</button></div></div>';
+  document.body.appendChild(ov);
+  msvRender();
+}
+function msvClose(){var o=rcqEl('msvOv');if(o)o.remove();msvSt=null;}
+function msvSet(k,v){msvSt[k]=(k==='stage')?+v:v;if(k==='line'){msvSt.heat='ALL';msvSt.sel={};}if(k==='dispo'){msvSt.target='';msvSt.down='';}msvSt.msg=null;msvRender();}
+function msvTick(u,on){if(on)msvSt.sel[u]=true;else delete msvSt.sel[u];msvSt.msg=null;msvRender();}
+function msvQty(u,k,v){var L=RCQ_LINES[msvSt.line],l=L.lots.filter(function(x){return x.uid===u;})[0],q=msvQ(l);q[k]=parseFloat(v);
+  var tr=document.querySelector('#msvList tr[data-uid="'+u+'"]');if(tr){var lo=Math.max(0,(q.qin||0)-(q.qout||0));tr.querySelector('.msv-loss').textContent=lo.toFixed(2);tr.querySelector('.msv-pct').textContent=q.qin?(lo/q.qin*100).toFixed(1):'—';}msvCount();}
+function msvChosen(){return msvRows().filter(function(l){return msvSt.sel[l.uid]&&!MSV_OPEN[l.uid];});}
+function msvCount(){var c=msvChosen(),qi=0,qo=0;c.forEach(function(l){var q=msvQ(l);qi+=q.qin||0;qo+=q.qout||0;});
+  rcqEl('msvCount').textContent=c.length+' batch(es) chosen · qty in '+qi.toFixed(2)+' t · recovered '+qo.toFixed(2)+' t · loss '+Math.max(0,qi-qo).toFixed(2)+' t';}
+function msvRender(){
+  var r=NCRS[msvSt.i],L=RCQ_LINES[msvSt.line]||{lots:[]},nc=r.ncHeats||[r.heat];
+  rcqEl('msvHeat').innerHTML=rcqOpt('NC','Same non-conformance as '+r.no+' ('+L.lots.filter(function(l){return nc.indexOf(l.heat)>=0;}).length+')',msvSt.heat,false)+
+    rcqOpt('ALL','All heats of the line at the stage',msvSt.heat,false)+L.lots.map(function(l){return rcqOpt(l.heat,l.heat,msvSt.heat,false);}).join('');
+  var rows=msvRows();
+  var h='<div class="rcq-lots" style="max-height:440px"><table class="rcq-tbl"><thead><tr><th></th><th>UID</th><th>Heat</th><th>Grade</th><th>Stage</th><th class="rcq-num">Weight (t)</th><th>Hardness</th><th>Open disposition</th><th class="rcq-num">Qty in (t)</th><th class="rcq-num">Qty recovered (t)</th><th class="rcq-num">Loss (t)</th><th class="rcq-num">Loss %</th></tr></thead><tbody>';
+  rows.forEach(function(l){var od=MSV_OPEN[l.uid],on=!!msvSt.sel[l.uid]&&!od,q=msvQ(l),lo=Math.max(0,(q.qin||0)-(q.qout||0));
+    h+='<tr data-uid="'+l.uid+'" class="'+(od?'rcq-off':'')+'"><td><input type="checkbox" class="msv-box"'+(on?' checked':'')+(od?' disabled title="Already under an open disposition — cannot be chosen"':'')+' onchange="msvTick(\''+l.uid+'\',this.checked)"></td>'+
+      '<td><b>'+l.uid+'</b></td><td>'+l.heat+'</td><td>304L</td><td>'+rcqStageTxt(l.at)+'</td><td class="rcq-num">'+l.t+'</td><td>'+(l.hard?'<span class="rcq-b '+l.hard+'">'+l.hard+'</span>':'—')+'</td>'+
+      '<td>'+(od?'<i class="fa-solid fa-lock"></i> '+rcqEsc(od):'—')+'</td>'+
+      (on?'<td class="rcq-num"><input type="number" step="0.01" min="0" value="'+q.qin+'" aria-label="Qty in '+l.uid+'" oninput="msvQty(\''+l.uid+'\',\'qin\',this.value)"></td><td class="rcq-num"><input type="number" step="0.01" min="0" value="'+q.qout+'" aria-label="Qty recovered '+l.uid+'" oninput="msvQty(\''+l.uid+'\',\'qout\',this.value)"></td>'+
+          '<td class="rcq-num msv-loss">'+lo.toFixed(2)+'</td><td class="rcq-num msv-pct">'+(q.qin?(lo/q.qin*100).toFixed(1):'—')+'</td>'
+         :'<td class="rcq-num">—</td><td class="rcq-num">—</td><td class="rcq-num">—</td><td class="rcq-num">—</td>')+'</tr>';});
+  if(!rows.length)h+='<tr><td colspan="12" class="rcq-mut">No batch of '+rcqEsc(msvSt.line)+' at '+rcqStageTxt(msvSt.stage)+' matches the filters.</td></tr>';
+  rcqEl('msvList').innerHTML=h+'</tbody></table></div><div class="rcq-hint">Chosen by order line, heat and stage, as in the mass usage decision · Qty in defaults to the batch weight; each batch keeps its own loss and outcome · a batch under an open disposition is shown but cannot be chosen</div>';
+  var sug=suitableFor(r),other=Object.keys(DISPOS).filter(function(d){return sug.indexOf(d)<0;});
+  rcqEl('msvDispo').innerHTML='<option value="">Choose …</option><optgroup label="Suggested for '+r.cat+'">'+sug.map(function(d){return rcqOpt(d,d,msvSt.dispo,false);}).join('')+'</optgroup><optgroup label="Other dispositions">'+other.map(function(d){return rcqOpt(d,d,msvSt.dispo,false);}).join('')+'</optgroup>';
+  var D=DISPOS[msvSt.dispo]||{};
+  rcqEl('msvTargetBox').innerHTML=D.target?'<label class="rcq-l">Target operation *</label><select id="msvTarget" onchange="msvSt.target=this.value;msvSt.msg=null;msvRender()"><option value="">Choose …</option>'+MSV_TARGETS.map(function(t){return rcqOpt(t,t,msvSt.target,false);}).join('')+'</select>':'';
+  rcqEl('msvDownBox').innerHTML=D.down?'<label class="rcq-l">Downgrade to *</label><select id="msvDown" onchange="msvSt.down=this.value;msvSt.msg=null;msvRender()"><option value="">Choose …</option>'+downTargets('304L').map(function(t){return rcqOpt(t,t,msvSt.down,false);}).join('')+'</select>':'';
+  rcqEl('msvMsg').innerHTML=msvSt.msg?'<div class="rcq-msg '+msvSt.msg[0]+'">'+msvSt.msg[1]+'</div>':'';
+  msvCount();
+}
+function msvApply(){
+  var r=NCRS[msvSt.i],d=msvSt.dispo,D=DISPOS[d]||{},chosen=msvChosen(),err=null;
+  if(!d)err='Choose the disposition.';
+  else if(D.target&&!msvSt.target)err='Choose the target operation for '+d+'.';
+  else if(D.down&&!msvSt.down)err='Choose the downgrade grade.';
+  else if(d==='Return to supplier')err='Return to supplier is valid only for supplier material — not for these batches (BR-SLV-04).';
+  else if(!chosen.length)err='Tick at least one batch (SLV-F48).';
+  else chosen.some(function(l){var q=msvQ(l);if(!(q.qin>0)){err=l.uid+': enter the Qty in.';return true;}
+    if(!(q.qout>=0)||q.qout>q.qin){err=l.uid+': Qty recovered must be between 0 and Qty in.';return true;}return false;});
+  if(err){msvSt.msg=['err',rcqEsc(err)];msvRender();mesToast(err,'err');return;}
+  var remarks=(rcqEl('msvRemarks').value||'').trim(),ref='MSV-2627-'+String(MSV_SEQ++).padStart(4,'0'),qi=0,qo=0;
+  var recs=chosen.map(function(l){var q=msvQ(l);qi+=q.qin;qo+=q.qout;
+    var rec={no:'SLV-2627-'+String(SLV_SEQ++).padStart(4,'0'),uid:l.uid,heat:l.heat,dispo:d,target:msvSt.target||msvSt.down||'',qtyIn:q.qin,qtyOut:q.qout,status:'PROPOSED',po:''};
+    MSV_OPEN[l.uid]=d+' — '+rec.no+' ('+ref+')';return rec;});
+  MSV_RUNS[ref]={ref:ref,ncr:r.no,line:msvSt.line,dispo:d,target:msvSt.target||msvSt.down||'',remarks:remarks,recs:recs,at:'22-Oct-2026 08:30'};
+  r.dispo=d;r.target=(msvSt.target||msvSt.down||'—')+' · '+ref+' · '+recs.length+' batches';r.qtyIn=+qi.toFixed(2);r.qtyOut=+qo.toFixed(2);r.status='DISPOSITIONED';r.massRef=ref;
+  msvClose();render();
+  mesToast('Mass disposition '+ref+' applied to '+recs.length+' batches — each routed for approval','ok');
+  msvRecords(ref);
+}
+/* ---- the salvage records of a mass disposition, each approved or rejected on its own ---- */
+function msvRecords(ref){
+  var run=MSV_RUNS[ref];if(!run)return;
+  var old=rcqEl('msvRecOv');if(old)old.remove();
+  var ov=document.createElement('div');ov.className='rcq-ov';ov.id='msvRecOv';ov.setAttribute('data-ref',ref);
+  ov.innerHTML='<div class="rcq-modal rcq-wide" role="dialog" aria-modal="true" aria-label="Mass disposition records">'+
+   '<div class="rcq-head"><div><b><i class="fa-solid fa-layer-group"></i>Mass disposition '+ref+' — '+run.ncr+' · '+rcqEsc(run.line)+'</b><div class="rcq-sub">'+rcqEsc(run.dispo)+(run.target?' · target '+rcqEsc(run.target):'')+(run.remarks?' · '+rcqEsc(run.remarks):'')+' · applied '+run.at+' · one salvage record per batch under mass_salvage_ref '+ref+'; each is approved on its own — rejecting one leaves the others standing (BR-SLV-12)</div></div>'+
+   '<button class="rcq-x" aria-label="Close" onclick="rcqEl(\'msvRecOv\').remove()">&times;</button></div>'+
+   '<div class="rcq-body"><div id="msvRecList"></div></div>'+
+   '<div class="rcq-foot"><span class="rcq-mut" id="msvRecSum"></span><button class="btn btn-ghost" onclick="rcqEl(\'msvRecOv\').remove()">Close</button></div></div>';
+  document.body.appendChild(ov);
+  msvRecRender(ref);
+}
+function msvRecRender(ref){
+  var run=MSV_RUNS[ref],n={PROPOSED:0,APPROVED:0,REJECTED:0};
+  var h='<table class="rcq-tbl"><thead><tr><th>Salvage no</th><th>Batch · heat</th><th>Disposition → target</th><th class="rcq-num">Qty in (t)</th><th class="rcq-num">Recovered (t)</th><th class="rcq-num">Loss (t)</th><th class="rcq-num">Loss %</th><th>Approval</th><th class="rcq-wrap">Rework production order</th><th></th></tr></thead><tbody>';
+  run.recs.forEach(function(s){n[s.status]++;var lo=Math.max(0,s.qtyIn-s.qtyOut);
+    h+='<tr data-slv="'+s.no+'"><td class="rcq-nw"><b>'+s.no+'</b></td><td class="rcq-nw">'+s.uid+'<br><span class="rcq-mut">'+s.heat+'</span></td><td class="rcq-nw">'+rcqEsc(s.dispo)+(s.target?' → '+rcqEsc(s.target.split(' ')[0]):'')+'</td><td class="rcq-num">'+s.qtyIn.toFixed(2)+'</td><td class="rcq-num">'+s.qtyOut.toFixed(2)+'</td><td class="rcq-num">'+lo.toFixed(2)+'</td><td class="rcq-num">'+(s.qtyIn?(lo/s.qtyIn*100).toFixed(1):'—')+'</td>'+
+      '<td class="rcq-nw"><span class="rcq-b '+s.status+'">'+s.status+'</span></td><td class="rcq-nw">'+(s.po?'<b>'+s.po+'</b> · '+rcqEsc((s.target||'').split(' ')[0]):(s.status==='REJECTED'?'—':'<span class="rcq-mut" title="Opened by Planning when the record is approved">on approval</span>'))+'</td>'+
+      '<td style="white-space:nowrap">'+(s.status==='PROPOSED'?'<button class="btn btn-ghost btn-sm msv-ap" onclick="msvDecide(\''+ref+'\',\''+s.no+'\',true)">Approve</button> <button class="btn btn-ghost btn-sm msv-rj" onclick="msvDecide(\''+ref+'\',\''+s.no+'\',false)">Reject</button>':'')+'</td></tr>';});
+  rcqEl('msvRecList').innerHTML=h+'</tbody></table>';
+  rcqEl('msvRecSum').textContent=run.recs.length+' salvage records · '+n.APPROVED+' approved · '+n.REJECTED+' rejected · '+n.PROPOSED+' awaiting approval';
+}
+function msvDecide(ref,no,ok){
+  var run=MSV_RUNS[ref],s=run.recs.filter(function(x){return x.no===no;})[0];if(!s||s.status!=='PROPOSED')return;
+  if(ok){s.status='APPROVED';if((DISPOS[s.dispo]||{}).routes==='Production')s.po='MPO-2026-'+String(MPO_SEQ++).padStart(4,'0');
+    mesToast(no+' approved — '+(s.po?'rework production order '+s.po+' opened at '+(s.target||'').split(' ')[0]+' for '+s.uid:s.uid+' moves as dispositioned'),'ok');}
+  else{s.status='REJECTED';delete MSV_OPEN[s.uid];
+    mesToast(no+' rejected — '+s.uid+' stays on hold under '+run.ncr+' for a new disposition; the other salvage records of '+ref+' stand','warn');}
+  msvRecRender(ref);
+}
+/* ---- row actions on the two NCRs above (existing rows are unchanged) ---- */
+var rcqBaseCell=cell;
+cell=function(c,r,i){var h=rcqBaseCell(c,r,i);if(!(c.actions&&r.rcq))return h;
+  var openNc=r.status==='OPEN'||r.status==='UNDER REVIEW';
+  if(r.massRef)h+='<button class="btn-icon rcq-msvrec" title="Mass disposition '+r.massRef+' — salvage records, each approved on its own (BR-SLV-12)" onclick="msvRecords(\''+r.massRef+'\')"><i class="fa-solid fa-layer-group"></i></button>';
+  else h+='<button class="btn-icon rcq-msv"'+(openNc?'':' disabled style="opacity:.4;cursor:not-allowed"')+' title="'+(openNc?'Mass disposition — one disposition for several batches (BR-SLV-12)':'Mass disposition — only while the NCR is OPEN or UNDER REVIEW')+'" onclick="msvOpen('+i+')"><i class="fa-solid fa-layer-group"></i></button>';
+  h+='<button class="btn-icon rcq-rc" title="Request route change — privileged action ROUTE_CHANGE_REQUEST (BR-UDX-26)" onclick="rcqOpenForNcr('+i+')"><i class="fa-solid fa-route"></i></button>';
+  return h;};
+/* guard: an NCR that carries a mass disposition is dispositioned batch by batch — the single disposition opens its records instead */
+var rcqBaseOpenDispo=openDispo;
+openDispo=function(i){var r=NCRS[i];
+  if(r&&r.massRef){mesToast(r.no+' carries mass disposition '+r.massRef+' — each batch has its own salvage record, approved on its own; the records open instead','warn');msvRecords(r.massRef);return;}
+  return rcqBaseOpenDispo(i);};
+render();
 </script>
 <script>
 function msToggle(e){e.preventDefault();e.stopPropagation();var g=document.getElementById('msGroup');if(g)g.classList.toggle('open');}
