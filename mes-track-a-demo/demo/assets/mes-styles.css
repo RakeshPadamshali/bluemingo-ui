@@ -329,3 +329,24 @@ h1,h2,h3,h4 { margin:0; font-weight:600; }
 .bm-table tbody tr.sc-hold     { background:linear-gradient(90deg, rgba(198,40,40,.08), transparent 45%); }
 .bm-table tbody tr.sc-this     { box-shadow:inset 3px 0 0 var(--color-primary); }
 .sc-here { color:var(--color-primary); }
+
+/* Scheduling — Plant Gantt (all processes on one axis) */
+.gantt-scroll { overflow-x:auto; overflow-y:visible; }
+.gantt-row.pg-head { background:var(--color-bg-alt); border-top:1px solid var(--color-border); }
+.gantt-row.pg-head .gantt-lane-label { font:700 9.5px 'Roboto'; letter-spacing:.7px; text-transform:uppercase;
+                                       color:var(--color-text-muted); display:flex; align-items:center; gap:5px; padding:3px 8px; }
+.gantt-row.pg-head .gantt-lane-label i { opacity:.7; }
+.gantt-bar.g-bf   { background:linear-gradient(180deg,#8d6e63,#6d4c41); }
+.gantt-bar.g-kr   { background:linear-gradient(180deg,#a1887f,#795548); }
+.gantt-bar.g-ars  { background:linear-gradient(180deg,#9575cd,#673ab7); }
+.gantt-bar.g-rhf  { background:linear-gradient(180deg,#90a4ae,#546e7a); }
+.gantt-bar.g-rhf.hot { background:linear-gradient(180deg,#ff8a65,#e64a19); }
+.gantt-bar.g-mill { background:linear-gradient(180deg,#4db6ac,#00897b); }
+.gantt-bar.g-coil { background:linear-gradient(180deg,#7986cb,#3949ab); }
+.pg-key { display:inline-flex; align-items:center; gap:5px; font-size:10.5px; color:var(--color-text-muted); }
+.pg-sw  { width:16px; height:10px; border-radius:3px; display:inline-block; }
+.pg-sw.g-bf{background:#6d4c41} .pg-sw.g-kr{background:#795548} .pg-sw.g-bof{background:#25A9E0}
+.pg-sw.g-ars{background:#673ab7} .pg-sw.g-lhf{background:#f57c00} .pg-sw.g-rh{background:#7b1fa2}
+.pg-sw.g-ccm{background:#388e3c} .pg-sw.g-ladle{background:#00838f}
+.pg-sw.g-rhf{background:#546e7a} .pg-sw.g-rhf.hot{background:#e64a19}
+.pg-sw.g-mill{background:#00897b} .pg-sw.g-coil{background:#3949ab}

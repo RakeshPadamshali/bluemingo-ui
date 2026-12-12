@@ -176,6 +176,7 @@ function outageWindow() {
 const tabs = MESC.tabs([
   { id: 'orders', label: 'Order Management', icon: 'fa-file-invoice', render: renderOrders },
   { id: 'sched',  label: 'SMS-2 Schedule',  icon: 'fa-calendar-days', render: renderSchedule },
+  { id: 'plant',  label: 'Plant Gantt · all processes', icon: 'fa-diagram-project', render: renderPlant },
   { id: 'rolling', label: 'HSM-2 Rolling Schedule', icon: 'fa-scroll', render: renderRolling },
   { id: 'ladle',  label: 'Ladle Scheduling', icon: 'fa-flask-vial', render: renderLadle }
 ]);
@@ -831,6 +832,361 @@ function buildBars(seq) {
     bars.push({ lane: s.ladle, start: ladleFrom, dur: (c + d.CCM) - ladleFrom, label: s.no, cls: 'g-ladle' + (s.moved ? ' moved' : ''), meta: meta(s, 'Ladle cycle — tap to tundish', ladleFrom, (c + d.CCM) - ladleFrom) });
   });
   return bars;
+}
+
+
+/* ===================== A1.4 — PLANT GANTT (all processes) =====================
+   One chart for the whole casting-to-strip chain. The SMS-2 tab shows the melt shop
+   in detail; this one shows every process a heat passes through, on a single axis,
+   so the hand-offs between areas are visible: BF tap -> KR -> BOF -> ARS -> LHF ->
+   RH -> CCM, the ladle tied up across all of it, then the slabs through RHF1 reheat,
+   the finishing mill and the down coilers.
+
+   Hot vs cold charge is the point of the downstream half: a hot-charged heat goes to
+   the reheat furnace within the hour and rolls the same shift; a cold slab waits in
+   the yard and rolls five hours later. Both come out of the same caster. */
+const PLANT_OFF = 90;            // the chart starts 90 min before the SMS-2 t=0 (BF tap)
+const PLANT_DUR = {
+  bfTap: 25, kr: 25, ars: 10,
+  soakHot: 50, soakCold: 170,       // residence inside RHF1 — hot slabs need a fraction of a cold one
+  waitHot: 15, waitCold: 300,       // yard dwell before the slab is charged to RHF1
+  // RHF1 is a walking-beam furnace holding many slabs at once, so what it costs the plan is
+  // not the soak but the DISCHARGE window it gives the mill — one heat's slabs in ~24 min.
+  // Sequencing the soak exclusively would queue 29 heats 80 hours deep, which is not a furnace.
+  rhf: 24, mill: 24, coiler: 24
+};
+const PLANT_GROUPS = [
+  { id: 'iron',  label: 'Iron & hot metal', icon: 'fa-fire-flame-curved' },
+  { id: 'steel', label: 'Steelmaking · SMS-2', icon: 'fa-industry' },
+  { id: 'cast',  label: 'Continuous casting', icon: 'fa-arrows-split-up-and-left' },
+  { id: 'ladle', label: 'Ladle logistics', icon: 'fa-flask-vial' },
+  { id: 'roll',  label: 'Hot rolling · HSM-2', icon: 'fa-scroll' }
+];
+
+function renderPlant() {
+  const wrap = h('div', {});
+  const host = h('div', {});
+  let pSel = null;                     // must be initialised before `return wrap`
+  wrap.appendChild(host);
+  draw();
+  return wrap;
+
+  function bfLaneOf(s) {
+    const m = /^BF(\d)/.exec(s.bfTap || '');            // 'BF2-T4521' -> 'BF-2'
+    return m ? 'BF-' + m[1] : 'BF-2';
+  }
+
+  /* Every bar carries meta in the same shape the SMS-2 chart uses, so the linkage
+     trace works unchanged across the longer chain. */
+  function buildPlantBars(seq) {
+    const d = D.schedule.durations, p = PLANT_DUR;
+    const free = {}, bars = [], prevGrade = {};
+    const at = (lane, want) => Math.max(want, free[lane] || 0);
+    const meta = (s, stage, start, dur, extra) => Object.assign({ heat: s, stage: stage, start: start, dur: dur }, extra || {});
+    const push = (lane, start, dur, label, cls, s, stage, extra) => {
+      bars.push({ lane: lane, start: start + PLANT_OFF, dur: dur, label: label, cls: cls, meta: meta(s, stage, start, dur, extra) });
+      free[lane] = start + dur;
+      return start + dur;
+    };
+
+    seq.forEach(s => {
+      const bf = bfLaneOf(s);
+      // --- iron ---
+      const bfS = at(bf, s.start - 75);
+      push(bf, bfS, p.bfTap, s.bfTap || s.no, 'g-bf', s, 'BF tap — hot metal to torpedo');
+      const krS = at('KR', Math.max(bfS + p.bfTap + 5, s.start - 40));
+      push('KR', krS, p.kr, s.no, 'g-kr', s, 'KR — desulphurisation');
+
+      // --- steelmaking ---
+      const bofS = at(s.bof, Math.max(s.start, krS + p.kr + 5));
+      push(s.bof, bofS, d.BOF, s.no, 'g-bof' + (s.moved ? ' moved' : ''), s, 'BOF — blow & tap');
+      free[s.bof] = bofS + d.BOF + d.setup;
+      const ladleFrom = bofS;
+      let a = bofS + d.BOF + d.buffer;
+
+      const arsS = at('ARS', a); push('ARS', arsS, p.ars, s.no, 'g-ars', s, 'ARS — argon rinse'); a = arsS + p.ars + d.buffer;
+      const lhfS = at('LHF', a); push('LHF', lhfS, d.LHF, s.no, 'g-lhf', s, 'LHF — ladle heating');
+      free['LHF'] = lhfS + d.LHF + d.setup; a = lhfS + d.LHF + d.buffer;
+      const rhS = at('RH', a); push('RH', rhS, d.RH, s.no, 'g-rh', s, 'RH — degassing');
+      free['RH'] = rhS + d.RH + d.setup; a = rhS + d.RH + d.buffer;
+
+      // --- casting: same grade casts back-to-back, a grade change costs a setup ---
+      let c;
+      if (free[s.ccm] == null) c = a;
+      else if (prevGrade[s.ccm] !== s.grade) {
+        bars.push({ lane: s.ccm, start: free[s.ccm] + PLANT_OFF, dur: d.setup, label: '', cls: 'setup',
+                    title: 'Grade-change setup (tundish + mould) ' + prevGrade[s.ccm] + ' \u2192 ' + s.grade });
+        c = Math.max(free[s.ccm] + d.setup, a);
+      } else c = Math.max(free[s.ccm], a);
+      push(s.ccm, c, d.CCM, s.no, 'g-ccm seq', s, 'CCM — casting');
+      prevGrade[s.ccm] = s.grade;
+      const castEnd = c + d.CCM;
+
+      // --- the ladle is tied up from tap to the end of casting ---
+      bars.push({ lane: s.ladle, start: ladleFrom + PLANT_OFF, dur: castEnd - ladleFrom, label: s.no,
+                  cls: 'g-ladle' + (s.moved ? ' moved' : ''),
+                  meta: meta(s, 'Ladle cycle — tap to tundish', ladleFrom, castEnd - ladleFrom) });
+
+      // --- hot rolling: this is where hot vs cold charge separates ---
+      const hot = !!s.hotCharge;
+      const wait = hot ? p.waitHot : p.waitCold;
+      const soak = hot ? p.soakHot : p.soakCold;
+      // charged at castEnd + yard dwell, soaking inside; the bar is the discharge window
+      const chargedAt = castEnd + wait;
+      const rhfS = at('RHF1', chargedAt + soak);
+      push('RHF1', rhfS, p.rhf, s.no, 'g-rhf' + (hot ? ' hot' : ''), s,
+           hot ? 'RHF1 — discharge after hot-charge soak' : 'RHF1 — discharge after full reheat',
+           { charge: hot ? 'Hot' : 'Cold', yardWait: wait, soak: soak, chargedAt: chargedAt });
+      const millS = at('Finishing Mill', rhfS + p.rhf);
+      push('Finishing Mill', millS, p.mill, s.no, 'g-mill', s, 'Finishing mill — rolling');
+      const coiler = 'Down Coiler ' + (s.ccm === 'CCM2' ? '2' : '1');
+      push(coiler, millS + 2, p.coiler, s.no, 'g-coil', s, coiler + ' — down coiling');
+    });
+    return bars;
+  }
+
+  function laneSet(bars) {
+    const used = l => bars.some(b => b.lane === l);
+    const g = [];
+    const add = (grp, list) => list.filter(used).forEach(l => g.push({ lane: l, grp: grp }));
+    add('iron',  ['BF-1', 'BF-2', 'BF-3', 'KR']);
+    add('steel', ['BOF1', 'BOF2', 'BOF3', 'ARS', 'LHF', 'RH']);
+    add('cast',  ['CCM1', 'CCM2']);
+    add('ladle', D.ladles.map(l => l.id));
+    add('roll',  ['RHF1', 'Finishing Mill', 'Down Coiler 1', 'Down Coiler 2']);
+    return g;
+  }
+
+  function draw() {
+    host.innerHTML = '';
+    const seq = buildSequence();
+    const bars = buildPlantBars(seq);
+    const lanes = laneSet(bars);
+    const endMin = bars.reduce((m, b) => Math.max(m, b.start + b.dur), 0);
+    const totalMin = Math.ceil((endMin + 30) / 60) * 60;
+    const px = totalMin > 1800 ? 0.42 : (totalMin > 1100 ? 0.62 : 1.0);
+    const tickMin = totalMin > 1800 ? 240 : (totalMin > 1100 ? 120 : 60);
+
+    const hotN = seq.filter(s => s.hotCharge).length;
+    const ctl = h('div', { class: 'ctrl-bar row gap-12 wrap', style: 'align-items:center' }, [
+      h('span', { class: 'hint' }, [MESC.icon('fa-hand-pointer'), ' Click any bar to trace that heat across every process.']),
+      h('div', { class: 'ml-auto row gap-8 wrap', style: 'align-items:center' }, [
+        h('span', { class: 'hint' }, ['Planning horizon']),
+        mkHorizon(),
+        MESC.badge(seq.length + ' heats', 'primary', 'fa-fire'),
+        MESC.badge(hotN + ' hot charge', 'warning', 'fa-fire-flame-curved'),
+        MESC.badge((seq.length - hotN) + ' cold', 'neutral', 'fa-snowflake')
+      ])
+    ]);
+
+    const chainBar = h('div', { class: 'chain-bar hidden' });
+    const g = MESC.gantt(lanes.map(x => x.lane), bars, {
+      pxPerMin: px, totalMin: totalMin, tickMin: tickMin, minLabelPx: 58,
+      tickLabel: mm => { const t = mm - PLANT_OFF; return clockOf(t) + (dayOf(t) ? ' +' + dayOf(t) + 'd' : ''); },
+      onBar: pWireBar
+    });
+    g.dataset.px = px;
+    g.dataset.off = PLANT_OFF;
+    g.appendChild(svgEl('svg', 'g-links'));
+    g.addEventListener('click', () => pClearChain(g));
+    groupLanes(g, lanes);
+    pPaintOutage(g);
+
+    host.appendChild(MESC.card({
+      class: 'full', title: 'Plant Gantt — every process on one axis', icon: 'fa-diagram-project',
+      right: [MESC.badge(lanes.length + ' lanes', 'neutral'), MESC.badge(Math.round(totalMin / 60) + ' h span', 'info', 'fa-clock')],
+      body: [ctl, chainBar, h('div', { class: 'gantt-scroll' }, [g]), legend()]
+    }));
+  }
+
+  function mkHorizon() {
+    const s = h('select', {});
+    Object.keys(HORIZONS).forEach(k => {
+      const o = h('option', { value: HORIZONS[k] }, [k]);
+      if (HORIZONS[k] === horizonHrs) o.selected = true;
+      s.appendChild(o);
+    });
+    s.addEventListener('change', () => { horizonHrs = +s.value; draw(); });
+    return s;
+  }
+
+  function legend() {
+    const key = (cls, txt) => h('span', { class: 'pg-key' }, [h('i', { class: 'pg-sw ' + cls }), txt]);
+    return h('div', { class: 'row gap-12 wrap mt-8', style: 'align-items:center' }, [
+      key('g-bf', 'BF tap'), key('g-kr', 'KR'), key('g-bof', 'BOF'), key('g-ars', 'ARS'),
+      key('g-lhf', 'LHF'), key('g-rh', 'RH'), key('g-ccm', 'CCM'), key('g-ladle', 'Ladle'),
+      key('g-rhf hot', 'RHF1 discharge · hot charge'), key('g-rhf', 'RHF1 discharge · cold'), key('g-mill', 'Finishing mill'), key('g-coil', 'Down coiler'),
+      h('span', { class: 'hint ml-auto' }, [MESC.icon('fa-circle-info'),
+        ' Bars are sequenced on each unit, so a queue at RHF1 or the mill pushes the chain right \u2014 that is the hand-off the single-area views cannot show.'])
+    ]);
+  }
+
+  /* group headers inserted after the component builds, so the component stays generic */
+  function groupLanes(g, lanes) {
+    const rows = Array.prototype.slice.call(g.querySelectorAll('.gantt-row')).filter(r => !r.classList.contains('head'));
+    let last = null;
+    rows.forEach((row, i) => {
+      const grp = lanes[i] && lanes[i].grp;
+      if (!grp) return;
+      row.classList.add('pg-' + grp);
+      if (grp !== last) {
+        const def = PLANT_GROUPS.find(x => x.id === grp) || { label: grp, icon: 'fa-layer-group' };
+        const hdr = h('div', { class: 'gantt-row pg-head pg-' + grp }, [
+          h('div', { class: 'gantt-lane-label' }, [MESC.icon(def.icon), def.label])
+        ]);
+        row.parentNode.insertBefore(hdr, row);
+        last = grp;
+      }
+    });
+  }
+
+  /* ---- hover + click, same conventions as the SMS-2 chart so the chain code is shared in spirit ---- */
+  function pTipEl() {
+    let t = document.getElementById('pg-tip');
+    if (!t) { t = h('div', { class: 'g-tip', id: 'pg-tip' }); document.body.appendChild(t); }
+    return t;
+  }
+  function pHideTip() { const t = document.getElementById('pg-tip'); if (t) t.style.display = 'none'; }
+
+  function pTipBody(b) {
+    const m = b.meta, s = m.heat;
+    const t0 = m.start, t1 = m.start + m.dur;
+    const kv = (k, v) => h('div', { class: 'g-tip-kv' }, [h('span', { class: 'k' }, [k]), h('span', { class: 'v' }, [v])]);
+    const area = (PLANT_GROUPS.find(x => x.id === areaOf(b.lane)) || {}).label || '';
+    return h('div', {}, [
+      h('div', { class: 'g-tip-h' }, [h('b', {}, [s.no]), MESC.badge(s.grade, 'neutral'),
+        s.hotCharge ? MESC.badge('hot charge', 'warning', 'fa-fire') : MESC.badge('cold', 'neutral', 'fa-snowflake')]),
+      h('div', { class: 'g-tip-s' }, [m.stage]),
+      kv('Area', area),
+      kv('Window', clockOf(t0) + ' – ' + clockOf(t1) + '  (' + Math.round(m.dur) + ' min)'),
+      kv('Ladle', s.ladle), kv('BF tap', s.bfTap || '—'),
+      kv('Tonnage', s.tonnage + ' MT'), kv('Strand', s.ccm),
+      m.charge ? kv('Charge', m.charge) : null,
+      m.charge ? kv('Yard dwell', m.yardWait + ' min after cast') : null,
+      m.charge ? kv('Charged to RHF1', clockOf(m.chargedAt)) : null,
+      m.charge ? kv('Soak inside', m.soak + ' min (bar shows the discharge window)') : null,
+      s.moved ? h('div', { class: 'g-tip-warn' }, [MESC.icon('fa-bolt'), ' Re-slotted from ' + s.origBof + ' by the outage']) : null,
+      h('div', { class: 'g-tip-f' }, ['Click to trace this heat across every process'])
+    ]);
+  }
+
+  function areaOf(lane) {
+    if (/^BF-|^KR$/.test(lane)) return 'iron';
+    if (/^BOF|^ARS$|^LHF$|^RH$/.test(lane)) return 'steel';
+    if (/^CCM/.test(lane)) return 'cast';
+    if (/^L-/.test(lane)) return 'ladle';
+    return 'roll';
+  }
+
+  function pWireBar(el, b) {
+    if (!b.meta) return;
+    el.dataset.heat = b.meta.heat.no;
+    el.dataset.kind = /Ladle/.test(b.meta.stage) ? 'ladle' : 'proc';
+    el.dataset.start = b.meta.start;
+    el.dataset.seq = JSON.stringify(b.meta.heat);
+    el.addEventListener('mouseenter', () => { const t = pTipEl(); t.innerHTML = ''; t.appendChild(pTipBody(b)); t.style.display = 'block'; });
+    el.addEventListener('mousemove', e => {
+      const t = pTipEl(); if (t.style.display === 'none') return;
+      const w = t.offsetWidth || 320, hgt = t.offsetHeight || 260;
+      let x = e.clientX + 16, y = e.clientY + 16;
+      if (x + w > window.innerWidth - 8) x = e.clientX - w - 16;
+      if (y + hgt > window.innerHeight - 8) y = Math.max(8, e.clientY - hgt - 16);
+      t.style.left = x + 'px'; t.style.top = y + 'px';
+    });
+    el.addEventListener('mouseleave', pHideTip);
+    el.addEventListener('click', ev => {
+      ev.stopPropagation(); pHideTip();
+      const g = el.closest('.gantt');
+      if (pSel === b.meta.heat.no) pClearChain(g); else { pClearChain(g); pDrawChain(g, b.meta.heat.no); }
+    });
+  }
+
+  function pClearChain(g) {
+    pSel = null;
+    if (!g) return;
+    g.classList.remove('has-sel');
+    g.querySelectorAll('.gantt-bar').forEach(el => el.classList.remove('chain', 'chain-ladle', 'dim'));
+    const ov = g.querySelector('.g-links'); if (ov) ov.innerHTML = '';
+    const bn = chainBarOf(g); if (bn) bn.classList.add('hidden');
+  }
+
+  /* the chart is wrapped in .gantt-scroll, so walk up to the card for the banner */
+  function chainBarOf(g) {
+    const card = g.closest ? g.closest('.bm-card') : null;
+    return card ? card.querySelector('.chain-bar') : null;
+  }
+
+  function pDrawChain(g, no) {
+    const mine = Array.prototype.slice.call(g.querySelectorAll('.gantt-bar[data-heat="' + no + '"]'));
+    if (!mine.length) return;
+    const s = JSON.parse(mine[0].dataset.seq || '{}');
+    g.classList.add('has-sel');
+    g.querySelectorAll('.gantt-bar').forEach(el => {
+      const own = el.dataset.heat === no;
+      el.classList.toggle('dim', !own);
+      el.classList.toggle('chain', own && el.dataset.kind === 'proc');
+      el.classList.toggle('chain-ladle', own && el.dataset.kind === 'ladle');
+    });
+    const ov = g.querySelector('.g-links');
+    ov.setAttribute('width', g.scrollWidth); ov.setAttribute('height', g.scrollHeight);
+    ov.setAttribute('viewBox', '0 0 ' + g.scrollWidth + ' ' + g.scrollHeight);
+    ov.innerHTML = '';
+    const gr = g.getBoundingClientRect();
+    const pt = el => { const r = el.getBoundingClientRect();
+      return { l: r.left - gr.left + g.scrollLeft, r: r.right - gr.left + g.scrollLeft, y: r.top - gr.top + r.height / 2 }; };
+    const proc = mine.filter(el => el.dataset.kind === 'proc')
+                     .sort((a, b2) => (+a.dataset.start) - (+b2.dataset.start)).map(pt);
+    const line = (d, cls) => { const el = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      el.setAttribute('d', d); el.setAttribute('class', cls); ov.appendChild(el); };
+    for (let i = 0; i < proc.length - 1; i++) {
+      const a = proc[i], b2 = proc[i + 1], mx = (a.r + b2.l) / 2;
+      line('M' + a.r + ',' + a.y + ' C' + mx + ',' + a.y + ' ' + mx + ',' + b2.y + ' ' + b2.l + ',' + b2.y, 'g-link' + (s.moved ? ' moved' : ''));
+      const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      dot.setAttribute('cx', b2.l); dot.setAttribute('cy', b2.y); dot.setAttribute('r', 3);
+      dot.setAttribute('class', 'g-link-dot' + (s.moved ? ' moved' : '')); ov.appendChild(dot);
+    }
+    const lad = mine.filter(el => el.dataset.kind === 'ladle').map(pt)[0];
+    if (lad && proc.length) {
+      line('M' + lad.l + ',' + lad.y + ' L' + lad.l + ',' + proc[0].y, 'g-link ladle');
+      line('M' + lad.r + ',' + lad.y + ' L' + lad.r + ',' + proc[proc.length - 1].y, 'g-link ladle');
+    }
+    const bn = chainBarOf(g);
+    if (bn) {
+      bn.classList.remove('hidden'); bn.innerHTML = '';
+      const starts = mine.map(e => +e.dataset.start);
+      const first = Math.min.apply(null, starts), last = Math.max.apply(null, starts);
+      bn.appendChild(h('div', { class: 'row gap-8 wrap', style: 'align-items:center;width:100%' }, [
+        MESC.icon('fa-diagram-project'),
+        h('span', { class: 'strong mono' }, [no]),
+        MESC.badge(s.grade || '', 'neutral'),
+        s.hotCharge ? MESC.badge('hot charge', 'warning', 'fa-fire') : MESC.badge('cold charge', 'neutral', 'fa-snowflake'),
+        h('span', { class: 'hint' }, [
+          (s.bfTap || 'BF tap') + ' \u2192 KR \u2192 ' + (s.moved ? s.origBof + ' \u2192 ' + s.bof : s.bof) +
+          ' \u2192 ARS \u2192 LHF \u2192 RH \u2192 ' + s.ccm + ' \u2192 RHF1 \u2192 mill \u2192 coiler \u00b7 ladle ' + s.ladle
+        ]),
+        h('span', { class: 'hint mono' }, ['first move ' + clockOf(first) + ' \u2192 last ' + clockOf(last)]),
+        s.moved ? MESC.badge('re-slotted by the outage', 'warning', 'fa-bolt') : null,
+        h('div', { class: 'ml-auto row gap-8' }, [
+          h('button', { class: 'btn btn-ghost btn-sm', onclick: () => pClearChain(g) }, [MESC.icon('fa-xmark'), 'Clear'])
+        ])
+      ]));
+    }
+    pSel = no;
+  }
+
+  function pPaintOutage(g) {
+    const win = outageWindow(); if (!win) return;
+    const rows = Array.prototype.slice.call(g.querySelectorAll('.gantt-row'));
+    const row = rows.find(r => { const l = r.querySelector('.gantt-lane-label'); return l && l.textContent.trim() === win.unit; });
+    if (!row) return;
+    const track = row.querySelector('.gantt-track'); if (!track) return;
+    const px = +g.dataset.px || 1;
+    track.appendChild(h('div', {
+      class: 'outage-band',
+      style: 'left:' + ((win.from + PLANT_OFF) * px) + 'px; width:' + Math.max((win.to - win.from) * px, 6) + 'px',
+      title: win.unit + ' offline ' + clockOf(win.from) + ' \u2013 ' + clockOf(win.to) + ' \u00b7 ' + (win.reason || 'equipment fault')
+    }, [h('span', {}, [win.unit + ' offline'])]));
+  }
 }
 
 /* ===================== A1.2 — LADLE SCHEDULING ===================== */
