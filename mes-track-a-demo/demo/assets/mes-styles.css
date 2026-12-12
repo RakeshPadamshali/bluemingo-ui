@@ -321,3 +321,11 @@ h1,h2,h3,h4 { margin:0; font-weight:600; }
   .kpi .kpi-value { font-size:20px; }
   .bm-content { padding:10px; }
 }
+
+/* Production Confirmation — slab -> coil roll-down */
+.bm-table tbody tr.sc-rolled   { background:linear-gradient(90deg, rgba(46,125,50,.07), transparent 45%); }
+.bm-table tbody tr.sc-rolling  { background:linear-gradient(90deg, rgba(245,124,0,.10), transparent 45%); }
+.bm-table tbody tr.sc-awaiting { color:var(--color-text-secondary); }
+.bm-table tbody tr.sc-hold     { background:linear-gradient(90deg, rgba(198,40,40,.08), transparent 45%); }
+.bm-table tbody tr.sc-this     { box-shadow:inset 3px 0 0 var(--color-primary); }
+.sc-here { color:var(--color-primary); }

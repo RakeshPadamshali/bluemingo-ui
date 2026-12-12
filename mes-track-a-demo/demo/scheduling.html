@@ -46,6 +46,52 @@
   tr.slab-detail > td { background:var(--color-bg-alt); padding:0; }
   .slab-detail-wrap { padding:10px 14px 12px 40px; border-left:3px solid var(--color-primary); }
   .slab-detail-wrap .bm-table { background:#fff; }
+
+  /* linkage traced on the Gantt (A1.2) */
+  .gantt { position:relative; }
+  .g-links { position:absolute; left:0; top:0; pointer-events:none; z-index:7; overflow:visible; }
+  .g-link { fill:none; stroke:#1e88e5; stroke-width:2; stroke-dasharray:5 4; opacity:.95; }
+  .g-link.moved { stroke:var(--color-warning); }
+  .g-link.ladle { stroke:#e8a317; stroke-width:1.5; stroke-dasharray:2 4; opacity:.75; }
+  .g-link-dot { fill:#1e88e5; }
+  .g-link-dot.moved { fill:var(--color-warning); }
+  .gantt.has-sel .gantt-bar.dim { opacity:.17; filter:saturate(.3); }
+  .gantt.has-sel .gantt-bar.chain { z-index:8; outline:2px solid #1e88e5; outline-offset:1px; }
+  .gantt.has-sel .gantt-bar.chain-ladle { z-index:8; outline:2px dashed #e8a317; outline-offset:1px; }
+  .gantt.has-sel .gantt-bar.chain:hover, .gantt.has-sel .gantt-bar.chain-ladle:hover { transform:none; }
+  .chain-bar { display:flex; align-items:center; gap:8px; padding:7px 11px; margin-bottom:8px; font-size:12px;
+               background:var(--color-bg-alt); border:1px solid var(--color-border-light); border-left:3px solid #1e88e5; border-radius:var(--radius-md); }
+  .chain-bar.hidden { display:none; }
+  .outage-band { position:absolute; top:2px; bottom:2px; z-index:2; border-radius:4px;
+                 background:repeating-linear-gradient(45deg, rgba(229,57,53,.16), rgba(229,57,53,.16) 6px, rgba(229,57,53,.07) 6px, rgba(229,57,53,.07) 12px);
+                 border:1px dashed rgba(229,57,53,.55); display:flex; align-items:center; justify-content:center; overflow:hidden; }
+  .outage-band span { font-size:9.5px; font-weight:700; color:#b71c1c; text-transform:uppercase; letter-spacing:.3px; white-space:nowrap; padding:0 4px; }
+
+  /* ladle lanes + Gantt hover card (A1.2) */
+  .gantt-bar.nolabel { padding:0; }
+  .gantt-bar.nolabel::after { content:''; position:absolute; left:3px; right:3px; top:50%; height:2px; background:rgba(255,255,255,.55); border-radius:2px; transform:translateY(-50%); }
+  .gantt-bar.g-ladle { background:linear-gradient(135deg,#ffc368,#e8a317); color:#4a3200; }
+  .gantt-bar.g-ladle.moved { outline:2px solid var(--color-warning); }
+  .g-tip { position:fixed; z-index:4000; display:none; max-width:420px; background:#fff; border:1px solid var(--color-border);
+           border-radius:10px; box-shadow:0 10px 32px rgba(20,40,80,.22); padding:11px 13px; font-size:11.5px; pointer-events:none; }
+  .g-tip-h { display:flex; align-items:center; gap:7px; flex-wrap:wrap; margin-bottom:7px; font-size:13px; }
+  .g-tip-k { display:grid; grid-template-columns:1fr 1fr; gap:2px 14px; margin-bottom:8px; }
+  .g-tip-kv { display:flex; justify-content:space-between; gap:10px; border-bottom:1px dotted var(--color-border-light); padding:1px 0; }
+  .g-tip-kv span { color:var(--color-text-muted); }
+  .g-tip-sub { font-size:11px; color:var(--color-text-secondary); font-weight:600; display:flex; align-items:center; gap:6px; margin-bottom:5px; }
+  .g-tip-sub i { color:var(--color-primary); }
+  .g-tip-t { width:100%; border-collapse:collapse; font-size:10.5px; }
+  .g-tip-t th { text-align:left; color:var(--color-text-muted); font-weight:600; border-bottom:1px solid var(--color-border-light); padding:2px 6px 3px 0; }
+  .g-tip-t th.num, .g-tip-t td.num { text-align:right; }
+  .g-tip-t td { padding:2px 6px 2px 0; border-bottom:1px solid #f4f6f9; }
+  .g-tip-f { margin-top:7px; font-size:10px; color:var(--color-text-hint); display:flex; align-items:center; gap:5px; }
+
+  /* TDC panel (A1.1 — order line click) */
+  .tdc-dev { background:var(--color-bg-alt); border:1px solid var(--color-border-light); border-radius:var(--radius-md); padding:12px 14px; }
+  .tdc-list { margin:0; padding-left:18px; font-size:12.5px; line-height:1.65; color:var(--color-text-primary); }
+  .tdc-list li { margin-bottom:3px; }
+  .tdc-dev .section-title { margin-bottom:6px; }
+  .tdc-dev s { color:var(--color-text-disabled); }
 </style>
 </head>
 <body>
@@ -59,6 +105,73 @@ const { body } = MESShell.mount({ active: 'scheduling', title: 'Scheduling & Ord
 // ---------- module state ----------
 let sequenced = false, bofDown = null, assignedLadle = null, breakdownEntry = null;
 let soClock = 16 * 60 + 12;  // 16:12, increments per received SO
+let horizonHrs = 24;          // A1.2 planning horizon — drives both the heat list and the Gantt axis
+/* ---- A1.2 planning-horizon helpers ----
+   The SMS-2 plan runs from the start of the shift. Everything in the Gantt is minutes
+   from PLAN_T0, so a tick can be shown as a real clock time and the breakdown window
+   can be compared against a heat's planned slot. */
+function svgEl(tag, cls) { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); if (cls) e.setAttribute('class', cls); return e; }
+const PLAN_T0 = 14 * 60;                               // shift B starts 14:00
+const HORIZONS = { '12 hrs': 12, '24 hrs': 24, '48 hrs': 48 };
+function clockOf(min) {
+  const t = (PLAN_T0 + Math.round(min)) % 1440;
+  return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
+}
+function dayOf(min) { return Math.floor((PLAN_T0 + min) / 1440); }   // 0 = plan day 1
+function clockToMin(hhmm) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || '').trim());
+  if (!m) return null;
+  let v = (+m[1]) * 60 + (+m[2]) - PLAN_T0;
+  if (v < 0) v += 1440;                                 // a time before 14:00 belongs to the next day
+  return v;
+}
+
+/* Heats that fill the selected horizon. The authored campaign (H2601-H2612) is kept as-is;
+   beyond it the campaign is continued deterministically so a longer horizon shows a full
+   plant, not an empty chart. Generated heats are marked and labelled as such. */
+function heatsForHorizon(hrs) {
+  const base = D.schedule.heats;
+  const totalMin = hrs * 60;
+  const out = base.filter(hd => hd.start < totalMin).map(hd => Object.assign({}, hd));
+  if (!base.length) return out;
+
+  const step = 44;
+  const grades = ['IS 2062 E250', 'IS 2062 E350', 'SAILMA 350', 'API 5L X60'];
+  const ladles = D.ladles.filter(l => l.status !== 'repair').map(l => l.id);   // L-04 is relining
+  const bofs = ['BOF1', 'BOF2', 'BOF3'];
+  const last = base[base.length - 1];
+  let hno = Math.max.apply(null, base.map(x => parseInt(x.no.replace(/\D/g, ''), 10)));
+  let n = base.length, start = last.start + step;
+
+  while (start + 180 < totalMin) {                      // room for the full BOF->CCM chain
+    hno++;
+    const k = n - base.length;
+    out.push({
+      no: 'H' + hno,
+      grade: grades[Math.floor(k / 3) % grades.length], // campaign blocks of 3, as authored
+      tonnage: 160 + (n * 3) % 7,
+      ladle: ladles[n % ladles.length],
+      bfTap: (n % 2 ? 'BF2-T45' : 'BF3-T78') + (28 + n),
+      bof: bofs[n % 3],
+      ccm: (n % 2) ? 'CCM2' : 'CCM1',
+      start: start,
+      hotCharge: (k % 5 === 0),
+      generated: true
+    });
+    n++; start += step;
+  }
+  return out;
+}
+
+/* The outage window, in plan minutes. Only heats planned INSIDE it are re-slotted —
+   a 3.5 h breakdown does not move a heat scheduled two days later. */
+function outageWindow() {
+  if (!bofDown) return null;
+  const be = breakdownEntry || { detectedAt: '16:24', estHrs: 3.5 };
+  const from = clockToMin(be.detectedAt);
+  if (from == null) return null;
+  return { from: from, to: from + (be.estHrs || 0) * 60, unit: bofDown, reason: be.reason, estHrs: be.estHrs };
+}
 
 const tabs = MESC.tabs([
   { id: 'orders', label: 'Order Management', icon: 'fa-file-invoice', render: renderOrders },
@@ -84,7 +197,8 @@ function renderOrders() {
     invHost,
     h('span', { class: 'hint' }, ['Each click pulls the next pending ORDERS05 IDoc from SAP-SD into the MES order book and returns an ACK.'])
   ]);
-  wrap.appendChild(MESC.card({ title: 'Order Book', icon: 'fa-book', body: [actions, tableHost] }));
+  const clickHint = h('div', { class: 'hint mt-8' }, [MESC.icon('fa-hand-pointer'), ' Click an order line to open its Technical Delivery Conditions — the chemistry aim, mechanical properties, tolerances, testing plan and certificate type this line is contracted against.']);
+  wrap.appendChild(MESC.card({ title: 'Order Book', icon: 'fa-book', body: [actions, tableHost, clickHint] }));
   wrap.appendChild(detailHost);
 
   function drawTable() {
@@ -125,6 +239,134 @@ function renderOrders() {
         ])
       ]
     }));
+    detailHost.appendChild(h('div', { class: 'mt-12' }, [tdcCard(o)]));
+  }
+
+  /* ---- A1.1 — Technical Delivery Conditions for the clicked order line ----
+     TDC is contracted per order line: the grade master supplies the base (product standard),
+     the order overlay supplies what this customer tightened or added on top. Both are shown,
+     because the planner needs to know which requirement is the binding one. */
+  function tdcCard(o) {
+    const base = (D.tdc && D.tdc.grades || {})[o.grade];
+    if (!base) {
+      return MESC.card({
+        title: 'Technical Delivery Conditions', icon: 'fa-file-contract',
+        body: [MESC.alert('info', 'No TDC on file',
+          'Grade ' + o.grade + ' carries no technical delivery conditions in the grade master. Order cannot be released to SMS-2 until a TDC is attached.')]
+      });
+    }
+    const ov = (D.tdc.orders || {})[o.no + '/' + o.line] || null;
+    const tpi = /mandatory/i.test(base.inspection);
+
+    /* header strip — what this material is sold against */
+    const strip = h('div', { class: 'row gap-6 wrap mb-12' }, [
+      h('span', { class: 'pill' }, [MESC.icon('fa-book-bookmark'), base.standard]),
+      h('span', { class: 'pill' }, [MESC.icon('fa-tag'), base.designation]),
+      h('span', { class: 'pill' }, [MESC.icon('fa-temperature-half'), base.delivery]),
+      h('span', { class: 'pill' }, [MESC.icon('fa-ruler-combined'), base.dimStd]),
+      MESC.badge(base.cert.split('—')[0].trim(), 'info', 'fa-certificate'),
+      tpi ? MESC.badge('TPI mandatory', 'warning', 'fa-user-shield') : MESC.badge('TPI waived', 'neutral', 'fa-user-shield')
+    ]);
+
+    /* order-specific overlay */
+    const dev = [];
+    if (ov) {
+      dev.push(h('div', { class: 'row gap-8 wrap mb-8', style: 'align-items:center' }, [
+        MESC.badge('Customer TDC ' + ov.ref, 'primary', 'fa-file-signature'),
+        h('span', { class: 'hint' }, ['Agreed ' + ov.agreed + ' · overrides the grade standard where tighter'])
+      ]));
+      if (ov.tighter && ov.tighter.length) {
+        dev.push(MESC.table([
+          { key: 'r', label: 'Requirement', render: r => h('span', { class: 'strong' }, [r[0]]) },
+          { key: 's', label: 'Grade standard', render: r => h('span', { class: 'hint' }, [h('s', {}, [r[1]])]) },
+          { key: 'c', label: 'Contracted for this line', render: r => h('span', { class: 'strong text-primary mono' }, [r[2]]) }
+        ], ov.tighter));
+      }
+      if (ov.extras && ov.extras.length) {
+        dev.push(h('div', { class: 'section-title mt-12' }, [MESC.icon('fa-list-check'), 'Added requirements']));
+        dev.push(h('ul', { class: 'tdc-list' }, ov.extras.map(x => h('li', {}, [x]))));
+      }
+    } else {
+      dev.push(MESC.alert('info', 'Standard grade TDC',
+        'This line is sold against the grade standard with no customer deviations. Nothing tightens the chemistry aim, the testing frequency or the certificate type.'));
+    }
+
+    /* chemistry — standard ceiling vs the aim the shop actually steers to */
+    const chem = MESC.card({
+      title: 'Chemistry — ladle analysis', icon: 'fa-flask', tight: true,
+      body: [h('div', { style: 'padding:10px' }, [
+        MESC.table([
+          { key: 'el', label: 'Element', render: r => h('span', { class: 'strong mono' }, [r.el]) },
+          { key: 'stdMax', label: 'Standard max', num: true, render: r => h('span', { class: 'mono' }, [r.stdMax.toFixed(3) + ' ' + r.unit]) },
+          { key: 'aim', label: 'Order aim', num: true, render: r => h('span', { class: 'mono text-primary' }, [r.aimMin.toFixed(3) + ' – ' + r.aimMax.toFixed(3)]) }
+        ], base.chem),
+        h('div', { class: 'row gap-8 mt-8 wrap', style: 'align-items:center' }, [
+          h('span', { class: 'pill' }, [MESC.icon('fa-calculator'), 'CE = ' + base.ce.formula]),
+          base.ce.max != null
+            ? MESC.badge('CE ' + base.ce.max.toFixed(2) + ' max', 'primary')
+            : MESC.badge('CE not contracted', 'neutral'),
+          h('span', { class: 'hint' }, ['Aim is the LHF / RH target; the standard max is the rejection limit on the certificate.'])
+        ])
+      ])]
+    });
+
+    /* mechanical + dimensional */
+    const mech = MESC.card({
+      title: 'Mechanical properties', icon: 'fa-weight-hanging', tight: true,
+      body: [h('div', { style: 'padding:10px' }, [MESC.kvGrid(base.mech)])]
+    });
+    const tol = MESC.card({
+      title: 'Dimensional tolerances', icon: 'fa-ruler-horizontal', tight: true,
+      body: [h('div', { style: 'padding:10px' }, [
+        MESC.kvGrid(base.tol),
+        h('div', { class: 'hint mt-8' }, [MESC.icon('fa-circle-info'),
+          ' Ordered size ' + o.thickness + ' × ' + o.width + ' — tolerance band applies to the rolled product, not the slab.'])
+      ])]
+    });
+
+    /* surface, coil, testing, documents */
+    const surf = MESC.card({
+      title: 'Surface & coil form', icon: 'fa-scroll', tight: true,
+      body: [h('div', { style: 'padding:10px' }, [
+        h('div', { class: 'mb-8', style: 'font-size:12.5px' }, [base.surface]),
+        MESC.kvGrid(base.coil)
+      ])]
+    });
+    const test = MESC.card({
+      title: 'Testing & sampling plan', icon: 'fa-vials', tight: true,
+      body: [h('div', { style: 'padding:10px' }, [
+        MESC.table([
+          { key: 'test', label: 'Test', render: r => h('span', { class: 'strong' }, [r.test]) },
+          { key: 'freq', label: 'Frequency' },
+          { key: 'basis', label: 'Method' }
+        ], base.testing),
+        h('div', { class: 'hint mt-8' }, [MESC.icon('fa-arrow-right'),
+          ' This plan drives the sample requests raised in A3 Sampling — one request per test per heat.'])
+      ])]
+    });
+    const docs = MESC.card({
+      title: 'Certification, marking & despatch', icon: 'fa-certificate', tight: true,
+      body: [h('div', { style: 'padding:10px' }, [MESC.kvGrid([
+        ['Test certificate', base.cert], ['Inspection', base.inspection],
+        ['Marking', base.marking], ['Packing', base.packing]
+      ])])]
+    });
+
+    return MESC.card({
+      title: 'Technical Delivery Conditions — ' + o.grade, icon: 'fa-file-contract',
+      right: ov ? MESC.badge('Customer deviations apply', 'warning', 'fa-triangle-exclamation')
+                : MESC.badge('Grade standard', 'success', 'fa-check'),
+      body: [
+        strip,
+        h('div', { class: 'section-title' }, [MESC.icon('fa-file-signature'), 'What this order line contracts']),
+        h('div', { class: 'tdc-dev' }, dev),
+        h('div', { class: 'divider' }),
+        h('div', { class: 'card-grid cols-2' }, [chem, h('div', { class: 'col gap-12' }, [mech, tol])]),
+        h('div', { class: 'card-grid cols-2 mt-12' }, [test, h('div', { class: 'col gap-12' }, [surf, docs])]),
+        h('div', { class: 'hint mt-12' }, [MESC.icon('fa-link'),
+          ' TDC is the contract the certificate is issued against — the same values gate Heat Chemistry (A3), Usage Decision and the Mill Test Certificate.'])
+      ]
+    });
   }
 
   function receiveSO() {
@@ -143,11 +385,16 @@ function soStamp() { soClock += 7; return '09 Jul 2026 ' + String(Math.floor(soC
 /* ===================== A1.1 — SMS-2 SCHEDULE + GANTT ===================== */
 function renderSchedule() {
   const wrap = h('div', {});
+  const horizonSel = selectEl(['24 hrs', '12 hrs', '48 hrs']);
+  horizonSel.addEventListener('change', () => {
+    horizonHrs = HORIZONS[horizonSel.value] || 24;
+    if (sequenced) { draw(); MESShell.toast('Planning horizon ' + horizonSel.value + ' — heats re-sequenced across the window', 'info'); }
+  });
   const controls = MESC.card({
     title: 'Create SMS-2 Schedule', icon: 'fa-sliders',
     body: [
       h('div', { class: 'ctrl-bar' }, [
-        field('Planning horizon', selectEl(['24 hrs', '12 hrs', '48 hrs'])),
+        field('Planning horizon', horizonSel),
         field('BOFs active', selectEl(['3 (BOF1·BOF2·BOF3)', '2', '1'])),
         field('CCM strands', selectEl(['2 (CCM1·CCM2)', '1'])),
         h('button', { class: 'btn btn-primary', onclick: () => { sequenced = true; bofDown = null; draw(); MESShell.toast('Heats auto-sequenced — SMS-2 time plan generated', 'success'); } }, [MESC.icon('fa-wand-magic-sparkles'), 'Auto-sequence heats']),
@@ -190,9 +437,14 @@ function renderSchedule() {
     out.innerHTML = '';
     if (!sequenced) { out.appendChild(MESC.card({ body: [h('div', { class: 'center muted', style: 'padding:24px' }, [MESC.icon('fa-calendar-plus'), ' Click ', h('strong', {}, ['Auto-sequence heats']), ' to generate the SMS-2 time plan.'])] })); return; }
 
+    const seq = buildSequence();
+
     if (bofDown) {
       const be = breakdownEntry || { reason: 'Equipment fault', detectedAt: '16:24', estHrs: 3.5 };
-      const nHit = D.schedule.heats.filter(x => x.bof === 'BOF2').length;
+      const win = outageWindow();
+      const movedHeats = seq.filter(x => x.moved);
+      const nHit = movedHeats.length;
+      const spared = seq.filter(x => x.origBof === bofDown && !x.moved).length;
       out.appendChild(MESC.card({
         class: 'hotcharge-card', title: 'Equipment Breakdown — BOF2', icon: 'fa-triangle-exclamation',
         right: MESC.badge('Flagged for SAP-PM', 'warning', 'fa-share'),
@@ -205,9 +457,20 @@ function renderSchedule() {
             ['Estimated downtime', h('span', { class: 'strong' }, [be.estHrs + ' hrs'])],
             ['Estimated restoration', h('span', { class: 'mono strong' }, [addHrs(be.detectedAt, be.estHrs)])],
             ['BOF availability', '3 → 2 (BOF1 · BOF3)'],
-            ['Impact', nHit + ' heats re-sequenced for the outage window']
+            ['Outage window', h('span', { class: 'mono strong' }, [win ? clockOf(win.from) + ' – ' + clockOf(win.to) : '—'])],
+            ['Impact', nHit + ' heat' + (nHit === 1 ? '' : 's') + ' re-slotted' + (spared ? ' · ' + spared + ' on ' + bofDown + ' outside the window, untouched' : '')]
           ]),
-          MESC.alert('warning', 'Reactive re-scheduling triggered', nHit + ' heats scheduled on BOF2 auto-shifted to BOF1 / BOF3 across the ' + be.estHrs + ' h outage; campaign resequenced. Revised schedule ready in 4m 12s (target < 5 min). Planner + shift alerted; delay flagged to SAP-PM.')
+          MESC.alert('warning', 'Reactive re-scheduling triggered', nHit + ' heat' + (nHit === 1 ? '' : 's') + ' planned on ' + bofDown + ' inside the ' + be.estHrs + ' h outage auto-shifted to BOF1 / BOF3; campaign resequenced. Revised schedule ready in 4m 12s (target < 5 min). Planner + shift alerted; delay flagged to SAP-PM.'),
+          movedHeats.length ? h('div', { class: 'section-title mt-12' }, [MESC.icon('fa-link'), 'What the outage moved — click a heat for its linkage']) : null,
+          movedHeats.length ? MESC.table([
+            { key: 'no', label: 'Heat', render: r => h('span', { class: 'mono strong' }, [r.no]) },
+            { key: 'grade', label: 'Grade' },
+            { key: 'start', label: 'Planned slot', render: r => h('span', { class: 'mono hint' }, [clockOf(r.start)]) },
+            { key: 'mv', label: 'Furnace', render: r => h('span', {}, [h('s', { class: 'hint' }, [r.origBof]), ' → ', h('b', {}, [r.bof])]) },
+            { key: 'ladle', label: 'Ladle', render: r => h('span', { class: 'mono' }, [r.ladle]) },
+            { key: 'ccm', label: 'Cast strand', render: r => h('span', {}, [r.ccm, h('span', { class: 'hint' }, [' unchanged'])]) },
+            { key: 'go', label: '', render: r => h('button', { class: 'btn btn-ghost btn-sm' }, [MESC.icon('fa-diagram-project'), 'Linkage']) }
+          ], movedHeats, { onRow: r => linkageModal(r, null) }) : null
         ]
       }));
     }
@@ -219,10 +482,9 @@ function renderSchedule() {
     ]));
 
     // sequence table
-    const seq = buildSequence();
     out.appendChild(MESC.card({
       title: 'Heat Sequence — Time Plan', icon: 'fa-list-ol',
-      right: seq.length + ' heats · 24h horizon',
+      right: [MESC.badge(seq.length + ' heats', 'neutral'), MESC.badge(horizonHrs + ' h horizon · ' + clockOf(0) + ' → ' + clockOf(horizonHrs * 60), 'info', 'fa-clock'), seq.some(x => x.generated) ? MESC.badge('incl. projected', 'neutral', 'fa-wand-magic-sparkles') : null],
       body: [MESC.table([
         { key: 'exp', label: '', render: r => { const b = h('button', { class: 'btn btn-ghost btn-sm exp-btn', title: 'Expand — slabs cast from this heat' }, [MESC.icon('fa-chevron-right')]); b.addEventListener('click', () => toggleSlabs(r, b.closest('tr'), b)); return b; } },
         { key: 'seq', label: '#', render: (r, i) => String(i + 1) },
@@ -237,13 +499,30 @@ function renderSchedule() {
       ], seq) ]
     }));
 
-    // gantt
-    const lanes = ['BOF1', 'BOF2', 'BOF3', 'LHF', 'RH', 'CCM1', 'CCM2'];
+    // gantt — axis spans the selected planning horizon; ladle lanes share the same time base
     const bars = buildBars(seq);
-    const g = MESC.gantt(lanes, bars, { pxPerMin: 1.0, totalMin: 780, tickMin: 60 });
-    out.appendChild(MESC.card({ title: 'SMS-2 Time Plan — Gantt', icon: 'fa-chart-gantt', right: 'setup · processing · buffer', tight: true, body: [h('div', { style: 'padding:10px' }, [
+    const procLanes = ['BOF1', 'BOF2', 'BOF3', 'LHF', 'RH', 'CCM1', 'CCM2'];
+    const ladleLanes = D.ladles.map(l => l.id).filter(id => bars.some(bb => bb.lane === id));
+    const lanes = procLanes.concat(ladleLanes);
+    const totalMin = horizonHrs * 60;
+    // scale so the axis always fills the track: .gantt-track is flex:1, so a narrower
+    // plot would stretch and leave the right-hand side gridless and empty
+    const px = horizonHrs <= 12 ? 1.75 : (horizonHrs <= 24 ? 1.0 : 0.6);
+    const tickMin = horizonHrs <= 12 ? 60 : (horizonHrs <= 24 ? 120 : 240);
+    const g = MESC.gantt(lanes, bars, {
+      pxPerMin: px, totalMin: totalMin, tickMin: tickMin, minLabelPx: 58,
+      tickLabel: mm => clockOf(mm) + (dayOf(mm) ? ' +' + dayOf(mm) + 'd' : ''),
+      onBar: wireBar
+    });
+    out.appendChild(MESC.card({ title: 'SMS-2 Time Plan — Gantt', icon: 'fa-chart-gantt', right: [MESC.badge(horizonHrs + ' h', 'info', 'fa-clock'), 'setup · processing · buffer'], tight: true, body: [h('div', { style: 'padding:10px' }, [
       h('div', { class: 'hint', style: 'margin-bottom:8px;display:flex;align-items:center;gap:7px;flex-wrap:wrap' }, [MESC.icon('fa-infinity'), h('b', {}, ['CCM1 / CCM2 cast continuously']), ' — same-grade heats run back-to-back (no gap); a grade change triggers a setup (tundish + mould). All grades share slab ' + D.schedule.slab.thk + ' × ' + D.schedule.slab.width + ' mm, so a size change adds no setup this campaign.']),
+      h('div', { class: 'hint', style: 'margin-bottom:8px;display:flex;align-items:center;gap:7px;flex-wrap:wrap' }, [MESC.icon('fa-flask-vial'), h('b', {}, ['Ladle lanes']), ' — one lane per ladle, occupied from BOF tap to the end of casting. Ladle ' + ((D.ladles.find(l => l.status === 'repair') || {}).id || 'under relining') + ' is out for relining and takes no heats. Hover any bar for its slabs; click it for the full linkage.']),
+      h('div', { class: 'chain-bar hidden' }),
       g, legend()])] }));
+    g.dataset.px = px;
+    g.appendChild(svgEl('svg', 'g-links'));
+    g.addEventListener('click', () => clearChain(g));
+    paintOutage(g);
 
     // hot charge — decided per slab: only the still-hot slabs go straight to the RHF charging table
     const hotSlabs = seq.flatMap(hd => slabsForHeat(hd)
@@ -267,36 +546,289 @@ function renderSchedule() {
     }));
   }
 
+
+  /* ---- Gantt hover: the slabs this heat will cast ---- */
+  let tipDiv = null;
+  function tipEl() { if (!tipDiv) { tipDiv = h('div', { class: 'g-tip' }); document.body.appendChild(tipDiv); } return tipDiv; }
+  function hideTip() { if (tipDiv) tipDiv.style.display = 'none'; }
+
+  function tipBody(b) {
+    const s = b.meta.heat, slabs = slabsForHeat(s);
+    const hot = slabs.filter(x => x.charge === 'Hot').length;
+    return h('div', {}, [
+      h('div', { class: 'g-tip-h' }, [
+        h('span', { class: 'mono strong' }, [s.no]),
+        MESC.badge(s.grade, 'neutral'),
+        s.generated ? MESC.badge('projected', 'neutral') : null,
+        s.moved ? MESC.badge('re-slotted', 'warning') : null
+      ]),
+      h('div', { class: 'g-tip-k' }, [
+        kvLine('Stage', b.meta.stage),
+        kvLine('Window', clockOf(b.meta.start) + ' – ' + clockOf(b.meta.start + b.meta.dur) + '  (' + Math.round(b.meta.dur) + ' min)'),
+        kvLine('Ladle', s.ladle),
+        kvLine('BF tap', s.bfTap),
+        kvLine('Tonnage', s.tonnage + ' MT'),
+        kvLine('Cast on', s.ccm)
+      ]),
+      h('div', { class: 'g-tip-sub' }, [MESC.icon('fa-layer-group'),
+        ' Slabs from this heat — ' + slabs.length + ' planned, ' + hot + ' hot-charged']),
+      h('table', { class: 'g-tip-t' }, [
+        h('thead', {}, [h('tr', {}, [h('th', {}, ['Slab']), h('th', {}, ['T × W × L']), h('th', { class: 'num' }, ['MT']), h('th', {}, ['Charge'])])]),
+        h('tbody', {}, slabs.map(x => h('tr', {}, [
+          h('td', { class: 'mono' }, [x.id]),
+          h('td', { class: 'mono hint' }, [x.size]),
+          h('td', { class: 'num' }, [x.wt]),
+          h('td', {}, [x.charge === 'Hot' ? MESC.badge('Hot', 'warning') : MESC.badge('Cold', 'neutral')])
+        ])))
+      ]),
+      h('div', { class: 'g-tip-f' }, [MESC.icon('fa-hand-pointer'), ' Click the bar for the full linkage'])
+    ]);
+  }
+  function kvLine(k, v) { return h('div', { class: 'g-tip-kv' }, [h('span', {}, [k]), h('b', {}, [String(v)])]); }
+
+  function wireBar(el, b) {
+    if (!b.meta) return;
+    el.dataset.heat = b.meta.heat.no;
+    el.dataset.kind = /Ladle/.test(b.meta.stage) ? 'ladle' : 'proc';
+    el.dataset.start = b.meta.start;
+    el.dataset.seq = JSON.stringify(b.meta.heat);
+    el.addEventListener('mouseenter', () => { const t = tipEl(); t.innerHTML = ''; t.appendChild(tipBody(b)); t.style.display = 'block'; });
+    el.addEventListener('mousemove', e => {
+      const t = tipEl(); if (t.style.display === 'none') return;
+      const w = t.offsetWidth || 340, hgt = t.offsetHeight || 240;
+      let x = e.clientX + 16, y = e.clientY + 16;
+      if (x + w > window.innerWidth - 8) x = e.clientX - w - 16;
+      if (y + hgt > window.innerHeight - 8) y = Math.max(8, e.clientY - hgt - 16);
+      t.style.left = x + 'px'; t.style.top = y + 'px';
+    });
+    el.addEventListener('mouseleave', hideTip);
+    el.addEventListener('click', ev => {
+      ev.stopPropagation(); hideTip();
+      const g = el.closest('.gantt');
+      if (selHeat === b.meta.heat.no) clearChain(g); else { clearChain(g); drawChain(g, b.meta.heat.no); }
+    });
+  }
+
+  /* ---- Linkage drawn on the Gantt itself ----
+     Clicking a bar traces the heat across every lane it touches: the process chain
+     BOF -> LHF -> RH -> CCM is joined by connectors, the ladle bar is bracketed under it,
+     and everything else dims. The modal is still one click away for the full record. */
+  let selHeat = null;
+
+  function clearChain(g) {
+    selHeat = null;
+    if (!g) return;
+    g.classList.remove('has-sel');
+    g.querySelectorAll('.gantt-bar').forEach(el => el.classList.remove('chain', 'chain-ladle', 'dim'));
+    const ov = g.querySelector('.g-links'); if (ov) ov.innerHTML = '';
+    const bn = g.parentNode && g.parentNode.querySelector('.chain-bar'); if (bn) bn.classList.add('hidden');
+  }
+
+  function drawChain(g, no) {
+    const mine = Array.prototype.slice.call(g.querySelectorAll('.gantt-bar[data-heat="' + no + '"]'));
+    if (!mine.length) return;
+    const s = JSON.parse(mine[0].dataset.seq || '{}');
+
+    g.classList.add('has-sel');
+    g.querySelectorAll('.gantt-bar').forEach(el => {
+      const own = el.dataset.heat === no;
+      el.classList.toggle('dim', !own);
+      el.classList.toggle('chain', own && el.dataset.kind === 'proc');
+      el.classList.toggle('chain-ladle', own && el.dataset.kind === 'ladle');
+    });
+
+    // connectors, in time order, between the process bars only
+    const ov = g.querySelector('.g-links');
+    ov.setAttribute('width', g.scrollWidth); ov.setAttribute('height', g.scrollHeight);
+    ov.setAttribute('viewBox', '0 0 ' + g.scrollWidth + ' ' + g.scrollHeight);
+    ov.innerHTML = '';
+    const gr = g.getBoundingClientRect();
+    const pt = el => { const r = el.getBoundingClientRect();
+      return { l: r.left - gr.left + g.scrollLeft, r: r.right - gr.left + g.scrollLeft, y: r.top - gr.top + r.height / 2 }; };
+
+    const proc = mine.filter(el => el.dataset.kind === 'proc')
+                     .sort((a, b2) => (+a.dataset.start) - (+b2.dataset.start)).map(pt);
+    const line = (d, cls) => {
+      const el = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      el.setAttribute('d', d); el.setAttribute('class', cls); ov.appendChild(el);
+    };
+    for (let i = 0; i < proc.length - 1; i++) {
+      const a = proc[i], b2 = proc[i + 1], mx = (a.r + b2.l) / 2;
+      line('M' + a.r + ',' + a.y + ' C' + mx + ',' + a.y + ' ' + mx + ',' + b2.y + ' ' + b2.l + ',' + b2.y, 'g-link' + (s.moved ? ' moved' : ''));
+      const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      dot.setAttribute('cx', b2.l); dot.setAttribute('cy', b2.y); dot.setAttribute('r', 3);
+      dot.setAttribute('class', 'g-link-dot' + (s.moved ? ' moved' : '')); ov.appendChild(dot);
+    }
+    // ladle bracket — the ladle is tied up for the whole chain
+    const lad = mine.filter(el => el.dataset.kind === 'ladle').map(pt)[0];
+    if (lad && proc.length) {
+      line('M' + lad.l + ',' + lad.y + ' L' + lad.l + ',' + proc[0].y, 'g-link ladle');
+      line('M' + lad.r + ',' + lad.y + ' L' + lad.r + ',' + proc[proc.length - 1].y, 'g-link ladle');
+    }
+
+    // banner above the chart
+    const bn = g.parentNode.querySelector('.chain-bar');
+    if (bn) {
+      bn.classList.remove('hidden');
+      bn.innerHTML = '';
+      bn.appendChild(h('div', { class: 'row gap-8 wrap', style: 'align-items:center;width:100%' }, [
+        MESC.icon('fa-diagram-project'),
+        h('span', { class: 'strong mono' }, [no]),
+        MESC.badge(s.grade || '', 'neutral'),
+        h('span', { class: 'hint' }, [
+          'Ladle ' + s.ladle + ' · ' + s.bfTap + ' · ' +
+          (s.moved ? s.origBof + ' → ' + s.bof : s.bof) + ' → LHF → RH → ' + s.ccm
+        ]),
+        s.moved ? MESC.badge('re-slotted by the outage', 'warning', 'fa-bolt') : null,
+        h('div', { class: 'ml-auto row gap-8' }, [
+          h('button', { class: 'btn btn-outline btn-sm', onclick: () => linkageModal(s, null) }, [MESC.icon('fa-list-ul'), 'Full linkage']),
+          h('button', { class: 'btn btn-ghost btn-sm', onclick: () => clearChain(g) }, [MESC.icon('fa-xmark'), 'Clear'])
+        ])
+      ]));
+    }
+    selHeat = no;
+  }
+
+  /* outage window drawn straight onto the furnace lane that lost the time */
+  function paintOutage(g) {
+    const win = outageWindow(); if (!win) return;
+    const rows = Array.prototype.slice.call(g.querySelectorAll('.gantt-row'));
+    const row = rows.find(r => { const l = r.querySelector('.gantt-lane-label'); return l && l.textContent.trim() === win.unit; });
+    if (!row) return;
+    const track = row.querySelector('.gantt-track'); if (!track) return;
+    const px = +g.dataset.px || 1;
+    track.appendChild(h('div', {
+      class: 'outage-band',
+      style: 'left:' + (win.from * px) + 'px; width:' + Math.max((win.to - win.from) * px, 6) + 'px',
+      title: win.unit + ' offline ' + clockOf(win.from) + ' – ' + clockOf(win.to) + ' · ' + (win.reason || 'equipment fault')
+    }, [h('span', {}, [win.unit + ' offline'])]));
+  }
+
+  /* ---- Click linkage: what this heat is tied to, upstream and downstream ---- */
+  function linkageModal(s, m) {
+    const slabs = slabsForHeat(s);
+    const win = outageWindow();
+    const sibs = buildSequence().filter(x => x.moved);
+    const ordersForGrade = D.orders.filter(o => o.grade === s.grade);
+
+    const chain = MESC.tree([{
+      icon: 'fa-fire-flame-simple', main: 'BF tap ' + s.bfTap, meta: 'Hot metal charged to ' + s.bof + (s.moved ? ' (planned ' + s.origBof + ')' : ''),
+      children: [{
+        icon: 'fa-flask-vial', main: 'Ladle ' + s.ladle, meta: 'Tapped at ' + s.bof + ' · released when casting ends',
+        children: [{
+          icon: 'fa-fire', main: 'Heat ' + s.no + ' · ' + s.grade, meta: s.tonnage + ' MT',
+          right: s.moved ? MESC.badge(s.origBof + ' → ' + s.bof, 'warning') : MESC.badge(s.bof, 'neutral'),
+          children: [{
+            icon: 'fa-arrows-split-up-and-left', main: 'Cast on ' + s.ccm, meta: slabs.length + ' slabs · ' + D.schedule.slab.thk + ' × ' + D.schedule.slab.width + ' mm',
+            children: slabs.slice(0, 4).map(x => ({
+              icon: 'fa-layer-group', main: x.id, meta: x.size + ' · ' + x.wt + ' MT',
+              right: x.charge === 'Hot' ? MESC.badge('Hot charge', 'warning') : MESC.badge('To SYMS yard', 'neutral')
+            })).concat(slabs.length > 4 ? [{ icon: 'fa-ellipsis', main: '+ ' + (slabs.length - 4) + ' more slabs', meta: '' }] : [])
+          }]
+        }]
+      }]
+    }]);
+
+    const brk = [];
+    if (s.moved && win) {
+      brk.push(MESC.alert('warning', 'Re-slotted by the ' + win.unit + ' breakdown',
+        'Heat ' + s.no + ' was planned on ' + s.origBof + ' at ' + clockOf(s.start) + ', inside the outage window ' +
+        clockOf(win.from) + ' – ' + clockOf(win.to) + ' (' + win.estHrs + ' h, ' + (win.reason || 'equipment fault') +
+        '). It moved to ' + s.bof + '. Ladle ' + s.ladle + ' and BF tap ' + s.bfTap + ' follow the heat; the cast strand ' + s.ccm + ' is unchanged.'));
+      if (sibs.length > 1) {
+        brk.push(h('div', { class: 'section-title mt-12' }, [MESC.icon('fa-link'), 'Heats moved by the same outage']));
+        brk.push(MESC.table([
+          { key: 'no', label: 'Heat', render: r => h('span', { class: 'mono strong' }, [r.no, r.no === s.no ? MESC.badge('this heat', 'info') : null]) },
+          { key: 'grade', label: 'Grade' },
+          { key: 'planned', label: 'Planned slot', render: r => h('span', { class: 'mono hint' }, [clockOf(r.start)]) },
+          { key: 'mv', label: 'Re-slotted', render: r => h('span', {}, [h('s', { class: 'hint' }, [r.origBof]), ' → ', h('b', {}, [r.bof])]) },
+          { key: 'ladle', label: 'Ladle', render: r => h('span', { class: 'mono' }, [r.ladle]) }
+        ], sibs));
+      }
+    } else if (win && s.origBof === win.unit) {
+      brk.push(MESC.alert('info', 'Outside the outage window',
+        'Heat ' + s.no + ' is on ' + s.origBof + ' but planned at ' + clockOf(s.start) + ', outside ' +
+        clockOf(win.from) + ' – ' + clockOf(win.to) + '. It keeps its furnace — a breakdown only re-slots what it actually overlaps.'));
+    }
+
+    const modal = MESC.modal({
+      title: 'Linkage — Heat ' + s.no + (m ? ' · ' + m.stage : ''), icon: 'fa-diagram-project', size: 'lg',
+      body: [
+        h('div', { class: 'row gap-6 wrap mb-12' }, [
+          m ? h('span', { class: 'pill' }, [MESC.icon('fa-clock'), m.stage + ' · ' + clockOf(m.start) + ' – ' + clockOf(m.start + m.dur)]) : null,
+          h('span', { class: 'pill' }, [MESC.icon('fa-flask-vial'), 'Ladle ' + s.ladle]),
+          h('span', { class: 'pill' }, [MESC.icon('fa-fire-flame-simple'), s.bfTap]),
+          h('span', { class: 'pill' }, [MESC.icon('fa-arrows-split-up-and-left'), s.ccm]),
+          s.generated ? MESC.badge('Projected heat — beyond the authored campaign', 'neutral', 'fa-wand-magic-sparkles') : null
+        ]),
+        brk.length ? h('div', { class: 'mb-12' }, brk) : null,
+        h('div', { class: 'section-title' }, [MESC.icon('fa-sitemap'), 'Material linkage']),
+        chain,
+        h('div', { class: 'divider' }),
+        h('div', { class: 'section-title' }, [MESC.icon('fa-file-invoice'), 'Order lines this grade serves']),
+        ordersForGrade.length ? MESC.table([
+          { key: 'no', label: 'Sales order', render: r => h('span', { class: 'mono strong' }, [r.no + ' / ' + r.line]) },
+          { key: 'customer', label: 'Customer' },
+          { key: 'qty', label: 'Qty', num: true, render: r => MESC.fmt(r.qty) + ' MT' },
+          { key: 'delivery', label: 'Delivery' },
+          { key: 'status', label: 'Status', render: r => MESC.statusBadge(r.status) }
+        ], ordersForGrade)
+          : h('div', { class: 'hint' }, ['No open order line carries this grade — cast to stock.']),
+        h('div', { class: 'hint mt-8' }, [MESC.icon('fa-circle-info'),
+          ' This campaign allocates by grade and slab size; the slab-to-order commitment is made at the yard (A4) once the cast slab is weighed.'])
+      ],
+      footer: [
+        h('button', { class: 'btn btn-ghost', onclick: () => modal.close() }, ['Close']),
+        h('button', { class: 'btn btn-outline', onclick: () => { modal.close(); tabs.activate('ladle'); } }, [MESC.icon('fa-flask-vial'), 'Ladle scheduling']),
+        h('button', { class: 'btn btn-primary', onclick: () => { window.location.href = 'operations.html'; } }, [MESC.icon('fa-industry'), 'Track in Operations'])
+      ]
+    });
+  }
   draw();
   return wrap;
 }
 
-// forward scheduler over shared units
+// forward scheduler over shared units — heat list follows the planning horizon,
+// and a breakdown only re-slots heats planned inside the outage window.
 function buildSequence() {
-  const d = D.schedule.durations;
   const alt = ['BOF1', 'BOF3']; let ai = 0;
-  return D.schedule.heats.map(hd => {
+  const win = outageWindow();
+  return heatsForHorizon(horizonHrs).map(hd => {
     let bof = hd.bof, moved = false;
-    if (bofDown && bof === bofDown) { bof = alt[ai++ % 2]; moved = true; }
-    return { no: hd.no, grade: hd.grade, tonnage: hd.tonnage, ladle: hd.ladle, bfTap: hd.bfTap, bof, ccm: hd.ccm, start: hd.start, hotCharge: hd.hotCharge, moved };
+    if (win && bof === win.unit && hd.start >= win.from && hd.start < win.to) {
+      bof = alt[ai++ % 2]; moved = true;
+    }
+    return {
+      no: hd.no, grade: hd.grade, tonnage: hd.tonnage, ladle: hd.ladle, bfTap: hd.bfTap,
+      bof: bof, origBof: hd.bof, ccm: hd.ccm, start: hd.start,
+      hotCharge: hd.hotCharge, generated: !!hd.generated, moved: moved
+    };
   });
 }
+
+/* Bars carry `meta` so hover and click can show the heat behind the bar without a lookup.
+   Ladle lanes are drawn from the same pass: a ladle is tied up from BOF tap to the end of
+   casting, which is what makes ladle availability a scheduling constraint. */
 function buildBars(seq) {
   const d = D.schedule.durations; const free = {}; const bars = []; const prevGrade = {};
   const at = (lane, want) => Math.max(want, free[lane] || 0);
+  const meta = (s, stage, start, dur) => ({ heat: s, stage: stage, start: start, dur: dur });
   seq.forEach(s => {
     let t = at(s.bof, s.start);
-    bars.push({ lane: s.bof, start: t, dur: d.BOF, label: s.no, cls: 'g-bof' + (s.moved ? ' moved' : ''), title: s.no + ' @ ' + s.bof });
+    bars.push({ lane: s.bof, start: t, dur: d.BOF, label: s.no, cls: 'g-bof' + (s.moved ? ' moved' : ''), meta: meta(s, 'BOF — blow & tap', t, d.BOF) });
     free[s.bof] = t + d.BOF + d.setup; let a = t + d.BOF + d.buffer;
-    let l = at('LHF', a); bars.push({ lane: 'LHF', start: l, dur: d.LHF, label: s.no, cls: 'g-lhf' }); free['LHF'] = l + d.LHF + d.setup; a = l + d.LHF + d.buffer;
-    let r = at('RH', a); bars.push({ lane: 'RH', start: r, dur: d.RH, label: s.no, cls: 'g-rh' }); free['RH'] = r + d.RH + d.setup; a = r + d.RH + d.buffer;
+    const ladleFrom = t;
+    let l = at('LHF', a); bars.push({ lane: 'LHF', start: l, dur: d.LHF, label: s.no, cls: 'g-lhf', meta: meta(s, 'LHF — ladle heating', l, d.LHF) }); free['LHF'] = l + d.LHF + d.setup; a = l + d.LHF + d.buffer;
+    let r = at('RH', a); bars.push({ lane: 'RH', start: r, dur: d.RH, label: s.no, cls: 'g-rh', meta: meta(s, 'RH — degassing', r, d.RH) }); free['RH'] = r + d.RH + d.setup; a = r + d.RH + d.buffer;
     // CCM continuous caster: same grade+size casts back-to-back (no gap); a grade/size change inserts a setup (tundish + mould width).
     let c;
     if (free[s.ccm] == null) { c = a; }
     else if (prevGrade[s.ccm] !== s.grade) { bars.push({ lane: s.ccm, start: free[s.ccm], dur: d.setup, label: '', cls: 'setup', title: 'Grade-change setup (tundish + mould) ' + prevGrade[s.ccm] + ' → ' + s.grade }); c = Math.max(free[s.ccm] + d.setup, a); }
     else { c = Math.max(free[s.ccm], a); }
-    bars.push({ lane: s.ccm, start: c, dur: d.CCM, label: s.no, cls: 'g-ccm seq', title: s.no + ' cast @ ' + s.ccm + ' · ' + s.grade });
+    bars.push({ lane: s.ccm, start: c, dur: d.CCM, label: s.no, cls: 'g-ccm seq', meta: meta(s, 'CCM — casting', c, d.CCM) });
     free[s.ccm] = c + d.CCM; prevGrade[s.ccm] = s.grade;
+    // ladle cycle: tapped at BOF, released when casting ends
+    bars.push({ lane: s.ladle, start: ladleFrom, dur: (c + d.CCM) - ladleFrom, label: s.no, cls: 'g-ladle' + (s.moved ? ' moved' : ''), meta: meta(s, 'Ladle cycle — tap to tundish', ladleFrom, (c + d.CCM) - ladleFrom) });
   });
   return bars;
 }

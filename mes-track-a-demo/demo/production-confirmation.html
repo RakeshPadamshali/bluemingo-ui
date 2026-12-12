@@ -82,6 +82,15 @@ const lot = (batch, src, qty, attrs) => ({ batch, src, state: 'AVAILABLE', qty, 
 const mat = (name, meta, unit, req, lots) => ({ name, meta, unit, req, lots });
 const outp = (id, name, unit, qty, attrs) => ({ id, name, unit, qty, attrs: attrs || [] });
 
+/* slab -> coil roll-down states (declared up here: renderAll() runs before the
+   roll-down helpers further down the file) */
+const SC_STATE = {
+  ROLLED:   { label: 'Rolled',    cls: 'sc-rolled',   badge: 'success', icon: 'fa-circle-check' },
+  ROLLING:  { label: 'Rolling',   cls: 'sc-rolling',  badge: 'warning', icon: 'fa-gears' },
+  AWAITING: { label: 'Awaiting',  cls: 'sc-awaiting', badge: 'neutral', icon: 'fa-clock' },
+  HOLD:     { label: 'On hold',   cls: 'sc-hold',     badge: 'danger',  icon: 'fa-lock' }
+};
+
 /* ============================================================
    OPERATIONS — Process -> Operation -> Equipment.
    Heat H2601 flows: Steelmaking(KR->BOF->LHF->RH) -> Continuous Casting(CCM) -> Hot Rolling(Down Coiling).
@@ -134,12 +143,12 @@ const OPS = [
     heat: 'H2601', operator: 'S. Kadam · EMP-10482',
     inputs: [ mat('Degassed Steel heat', 'IM · ex RH · via tundish · req Grade = IS 2062 E250', 'MT', 165.6, [lot('H2601', 'RH-1 — out → tundish', 165.6, [['C', '0.061 %', 1], ['Temp', '1548 °C', 1], ['Superheat', '24 °C', 1]])]) ],
     outputs: [
-      outp('ISWCC1H2601S001', 'Slab (210×1250×9200)', 'MT', 26.4, [['Charge', 'Hot', 1]]),
-      outp('ISWCC1H2601S002', 'Slab (210×1250×8650)', 'MT', 24.8, [['Charge', 'Cold', 1]]),
-      outp('ISWCC1H2601S003', 'Slab (210×1250×9400)', 'MT', 27.2, [['Charge', 'Cold', 1]]),
-      outp('ISWCC1H2601S004', 'Slab (210×1250×9400)', 'MT', 27.1, [['Charge', 'Cold', 1]]),
-      outp('ISWCC1H2601S005', 'Slab (210×1250×9300)', 'MT', 27.0, [['Charge', 'Cold', 1]]),
-      outp('ISWCC1H2601S006', 'Slab (210×1250×9350)', 'MT', 27.1, [['Charge', 'Cold', 1]])
+      outp('ISWCC1H2601S001', 'Slab (210×1750×9200)', 'MT', 26.4, [['Charge', 'Hot', 1]]),
+      outp('ISWCC1H2601S002', 'Slab (210×1750×8650)', 'MT', 24.8, [['Charge', 'Cold', 1]]),
+      outp('ISWCC1H2601S003', 'Slab (210×1750×9400)', 'MT', 27.2, [['Charge', 'Cold', 1]]),
+      outp('ISWCC1H2601S004', 'Slab (210×1750×9400)', 'MT', 27.1, [['Charge', 'Cold', 1]]),
+      outp('ISWCC1H2601S005', 'Slab (210×1750×9300)', 'MT', 27.0, [['Charge', 'Cold', 1]]),
+      outp('ISWCC1H2601S006', 'Slab (210×1750×9350)', 'MT', 27.1, [['Charge', 'Cold', 1]])
     ], scrap: 6.0,
     params: [{ p: 'Tundish temperature', v: '1548 °C', src: 'AUTO' }, { p: 'Casting speed', v: '1.15 m/min', src: 'AUTO' }, { p: 'Mould level', v: '78 %', src: 'AUTO' }, { p: 'Superheat', v: '24 °C', src: 'MANUAL' }],
     consumables: [{ c: 'Mould powder', basis: 'PER_UNIT', qty: '5.0 kg' }, { c: 'Argon (shroud)', basis: 'PER_HOUR', qty: '42 Nm³' }, { c: 'Electricity', basis: 'PER_HOUR', qty: '1.14 MWh' }],
@@ -157,8 +166,8 @@ const OPS = [
   { proc: 'Hot Rolling', op: 'Down Coiling', equip: 'Down Coiler 2', status: 'READY', rel: 'TRANSFORM',
     heat: 'C2601', operator: 'A. Pawar · EMP-11731', coil: true,
     inputs: [ mat('Slab · IS 2062 E250', 'IM · ex CCM1 (cast from H2601) · reheated RHF1 → rolled', 'MT', 26.4, [
-      lot('ISWCC1H2601S001', 'Hot charge · from CCM1', 26.4, [['Grade', 'IS 2062 E250', 1], ['Size', '210×1250×9200', 1], ['Charge', 'Hot', 1]]),
-      lot('ISWCC1H2601S003', 'SYMS slab yard · cold', 0, [['Grade', 'IS 2062 E250', 1], ['Size', '210×1250×9400', 1], ['Charge', 'Cold', 1]])
+      lot('ISWCC1H2601S001', 'Hot charge · from CCM1', 26.4, [['Grade', 'IS 2062 E250', 1], ['Size', '210×1750×9200', 1], ['Charge', 'Hot', 1]]),
+      lot('ISWCC1H2601S003', 'SYMS slab yard · cold', 0, [['Grade', 'IS 2062 E250', 1], ['Size', '210×1750×9400', 1], ['Charge', 'Cold', 1]])
     ]) ],
     outputs: [ outp('ISWHSM2C2601001', 'HR Coil C2601 (2.50 × 1250)', 'MT', 25.9, [['YS', '285 MPa', 1], ['Thk', '2.50 mm', 1]]) ], scrap: 0.5,
     params: [{ p: 'Finishing temperature', v: '882 °C', src: 'AUTO' }, { p: 'Coiling temperature', v: '618 °C', src: 'AUTO' }, { p: 'Finishing mill speed', v: '9.4 m/s', src: 'AUTO' }, { p: 'Exit thickness', v: '2.50 mm', src: 'AUTO' }],
@@ -238,6 +247,92 @@ function flowStatus(curIdx) {
 }
 
 /* ===================== WORKSPACE ===================== */
+/* ===================== Slabs -> Coils for the heat on screen =====================
+   A heat SPLITs into slabs at the caster; each slab TRANSFORMs into one coil at the
+   mill. The operator confirming either operation needs the whole roll-down in one
+   place: which slabs exist, which have become coils, and where the rest are. */
+
+/* The caster op is the authority on which slabs a heat produced. */
+function slabsOfHeat(heatNo) {
+  const cast = OPS.find(o => o.rel === 'SPLIT' && o.heat === heatNo && o.outputs);
+  if (!cast) return [];
+  const st = estate(cast);                      // editState is keyed by op, not index
+  return cast.outputs.map((o, i) => ({
+    id: o.id,
+    size: (/\(([^)]+)\)/.exec(o.name || '') || [])[1] || '\u2014',
+    wt: (st.out[i] != null && st.out[i] !== '') ? +st.out[i] : o.qty,
+    charge: ((o.attrs || []).find(a => a[0] === 'Charge') || [])[1] || '\u2014',
+    rd: D.slabCoils[o.id] || { state: 'AWAITING', where: '\u2014', note: '' }
+  }));
+}
+
+/* Which heat is on screen: the caster confirms a heat, the coiler confirms a coil
+   rolled from one of its slabs, so walk back through the consumed slab. */
+function heatOnScreen(op) {
+  if (op.rel === 'SPLIT') return op.heat;
+  const lots = (op.inputs || []).reduce((a, m) => a.concat(m.lots || []), []);
+  const slab = lots.map(l => l.batch).find(b => /^ISWCC\d/.test(b || ''));
+  if (slab) { const m = /H(\d{4})/.exec(slab); if (m) return 'H' + m[1]; }
+  return /^H\d{4}$/.test(op.heat || '') ? op.heat : null;
+}
+
+function slabCoilCard(op) {
+  const heatNo = heatOnScreen(op);
+  if (!heatNo) return null;
+  const rows = slabsOfHeat(heatNo);
+  if (!rows.length) return null;
+
+  const n = st => rows.filter(r => r.rd.state === st).length;
+  const castWt   = rows.reduce((a, r) => a + r.wt, 0);
+  const rolledWt = rows.filter(r => r.rd.state === 'ROLLED').reduce((a, r) => a + r.rd.wt, 0);
+  const rolledIn = rows.filter(r => r.rd.state === 'ROLLED').reduce((a, r) => a + r.wt, 0);
+  const thisSlab = (op.inputs || []).reduce((a, m) => a.concat(m.lots || []), []).map(l => l.batch);
+
+  const right = Object.keys(SC_STATE).map(k => n(k) ? MESC.badge(n(k) + ' ' + SC_STATE[k].label.toLowerCase(), SC_STATE[k].badge, SC_STATE[k].icon) : null).filter(Boolean);
+  right.unshift(MESC.badge(rows.length + ' slabs', 'primary', 'fa-layer-group'));
+
+  return MESC.card({
+    class: 'full', title: 'Slabs \u2192 Coils \u2014 heat ' + heatNo, icon: 'fa-diagram-project', right: right,
+    body: [
+      MESC.table([
+        { key: 'id', label: 'Slab', render: r => h('span', { class: 'row gap-6', style: 'align-items:center' }, [
+            thisSlab.indexOf(r.id) > -1 ? h('i', { class: 'fa-solid fa-caret-right sc-here', title: 'consumed by this operation' }) : null,
+            h('span', { class: 'mono strong' }, [r.id])]) },
+        { key: 'size', label: 'Section (T \u00d7 W \u00d7 L)', render: r => h('span', { class: 'mono hint' }, [r.size]) },
+        { key: 'wt', label: 'Slab wt', num: true, render: r => r.wt.toFixed(1) + ' MT' },
+        { key: 'charge', label: 'Charge', render: r => r.charge === 'Hot' ? MESC.badge('Hot', 'warning', 'fa-fire') : MESC.badge(r.charge, 'neutral') },
+        { key: 'coil', label: 'Coil', render: r => r.rd.coil
+            ? h('div', {}, [h('div', { class: 'mono strong' }, [r.rd.coil]), h('div', { class: 'hint' }, [r.rd.ref + ' \u00b7 ' + r.rd.coiler])])
+            : h('span', { class: 'hint' }, [r.rd.where || '\u2014']) },
+        { key: 'spec', label: 'Gauge \u00d7 Width', render: r => r.rd.gauge
+            ? h('span', { class: 'mono' }, [r.rd.gauge.toFixed(2) + ' \u00d7 ' + r.rd.width + ' mm'])
+            : h('span', { class: 'hint' }, ['\u2014']) },
+        { key: 'cwt', label: 'Coil wt', num: true, render: r => r.rd.wt != null
+            ? h('span', { class: 'strong' }, [r.rd.wt.toFixed(1) + ' MT'])
+            : h('span', { class: 'hint' }, [r.rd.state === 'ROLLING' ? 'at coiling' : '\u2014']) },
+        { key: 'yld', label: 'Mill yield', num: true, render: r => r.rd.wt != null
+            ? h('span', { class: 'mono' }, [(100 * r.rd.wt / r.wt).toFixed(1) + ' %'])
+            : h('span', { class: 'hint' }, ['\u2014']) },
+        { key: 'order', label: 'Order line', render: r => r.rd.order && r.rd.order !== '\u2014'
+            ? h('span', { class: 'mono hint' }, [r.rd.order]) : MESC.badge('unallocated', 'neutral') },
+        { key: 'state', label: 'State', render: r => MESC.badge(SC_STATE[r.rd.state].label, SC_STATE[r.rd.state].badge, SC_STATE[r.rd.state].icon) }
+      ], rows, { rowClass: r => SC_STATE[r.rd.state].cls + (thisSlab.indexOf(r.id) > -1 ? ' sc-this' : '') }),
+
+      rows.filter(r => r.rd.hold).map(r => MESC.alert('warning', r.id + ' on hold', r.rd.hold))[0] || null,
+
+      h('div', { class: 'divider' }),
+      MESC.kvGrid([
+        ['Cast at the strand', h('span', { class: 'mono' }, [castWt.toFixed(1) + ' MT in ' + rows.length + ' slabs'])],
+        ['Rolled so far', h('span', { class: 'mono strong' }, [rolledWt.toFixed(1) + ' MT in ' + n('ROLLED') + ' coils'])],
+        ['Mill yield on those', rolledIn ? h('span', { class: 'mono' }, [(100 * rolledWt / rolledIn).toFixed(1) + ' %']) : '\u2014'],
+        ['Still to roll', h('span', { class: 'mono' }, [(castWt - rolledIn).toFixed(1) + ' MT in ' + (rows.length - n('ROLLED')) + ' slabs'])]
+      ]),
+      h('div', { class: 'hint mt-8' }, [MESC.icon('fa-circle-info'),
+        ' One slab becomes one coil, so the roll-down is one-to-one below the caster SPLIT. Slab weights follow the Produce step above \u2014 edit a cast weight and this yield moves with it.'])
+    ]
+  });
+}
+
 function renderRight() {
   rightPane.innerHTML = '';
   const op = OPS[sel];
@@ -245,7 +340,7 @@ function renderRight() {
   if (op.confirmedNow) cards = opResult(op);
   else if (op.status === 'ON_HOLD') cards = [heldPanel(op)];
   else if (op.status === 'IDLE') cards = [idlePanel(op)];
-  else if (op.status === 'CONFIRMED') cards = [confirmedPanel(op)];
+  else if (op.status === 'CONFIRMED') cards = [confirmedPanel(op), slabCoilCard(op)].filter(Boolean);
   else cards = opForm(op);
   cards.forEach(c => rightPane.appendChild(c));
   refreshBalance();
@@ -275,7 +370,7 @@ function confirmedPanel(op) {
 
 /* ---------- confirmable operation form (generic, data-driven) ---------- */
 function opForm(op) {
-  return [inputMaterialsCard(op), produceCard(op), massBalCard(op), paramsCard(op), consumablesCard(op), equipCard(op)].filter(Boolean);
+  return [inputMaterialsCard(op), produceCard(op), slabCoilCard(op), massBalCard(op), paramsCard(op), consumablesCard(op), equipCard(op)].filter(Boolean);
 }
 
 function inputMaterialsCard(op) {

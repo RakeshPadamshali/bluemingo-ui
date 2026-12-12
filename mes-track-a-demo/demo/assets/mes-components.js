@@ -108,7 +108,7 @@
       // header row with time ticks
       const headTrack = h('div', { class: 'gantt-track', style: 'min-width:' + trackW + 'px' });
       for (let m = 0; m <= opts.totalMin; m += opts.tickMin) {
-        headTrack.appendChild(h('div', { class: 'gantt-tick', style: 'left:' + (m * opts.pxPerMin) + 'px' }, [(m / 60).toFixed(0) + 'h']));
+        headTrack.appendChild(h('div', { class: 'gantt-tick', style: 'left:' + (m * opts.pxPerMin) + 'px' }, [opts.tickLabel ? opts.tickLabel(m) : (m / 60).toFixed(0) + 'h']));
       }
       g.appendChild(h('div', { class: 'gantt-row head' }, [h('div', { class: 'gantt-lane-label' }, ['Unit']), headTrack]));
       // lane rows
@@ -116,8 +116,13 @@
         const track = h('div', { class: 'gantt-track', style: 'min-width:' + trackW + 'px' });
         for (let m = 0; m <= opts.totalMin; m += opts.tickMin) track.appendChild(h('div', { class: 'gantt-tick', style: 'left:' + (m * opts.pxPerMin) + 'px' }));
         bars.filter(b => b.lane === lane).forEach(b => {
-          const bar = h('div', { class: 'gantt-bar ' + (b.cls || ''), style: 'left:' + (b.start * opts.pxPerMin) + 'px; width:' + Math.max(b.dur * opts.pxPerMin - 2, 14) + 'px', title: b.title || b.label }, [b.label || '']);
+          const wpx = Math.max(b.dur * opts.pxPerMin - 2, 14);
+          // a label wider than its bar renders as a truncated stub ('H260'), which reads as a
+          // different id — below minLabelPx the bar carries no text and the tooltip does the work
+          const fits = !opts.minLabelPx || wpx >= opts.minLabelPx;
+          const bar = h('div', { class: 'gantt-bar ' + (b.cls || '') + (fits ? '' : ' nolabel'), style: 'left:' + (b.start * opts.pxPerMin) + 'px; width:' + wpx + 'px', title: b.title || b.label }, [fits ? (b.label || '') : '']);
           if (b.onClick) bar.addEventListener('click', b.onClick);
+          if (opts.onBar) opts.onBar(bar, b);
           track.appendChild(bar);
         });
         g.appendChild(h('div', { class: 'gantt-row' }, [h('div', { class: 'gantt-lane-label' }, [lane]), track]));

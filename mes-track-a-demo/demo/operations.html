@@ -8,6 +8,34 @@
 <link rel="stylesheet" href="assets/vendor/fontawesome/css/all.min.css">
 <link rel="stylesheet" href="assets/mes-styles.css">
 <style>
+  .heat-roster-box { max-height:252px; overflow-y:auto; border:1px solid var(--color-border-light); border-radius:var(--radius-md); }
+  .heat-roster-box .table-wrap { border:0; border-radius:0; }
+  .heat-roster-box thead th { position:sticky; top:0; z-index:2; background:var(--color-bg-alt); box-shadow:inset 0 -1px 0 var(--color-border); }
+
+  /* A2 heat picker */
+  .heat-pick-bar { display:flex; align-items:flex-end; gap:14px; flex-wrap:wrap; padding:10px 12px; margin-bottom:10px;
+                   background:var(--color-bg-alt); border:1px solid var(--color-border-light); border-radius:var(--radius-md); }
+  .heat-pick-bar .field { margin:0; min-width:360px; }
+  .heat-pick-bar .field label { font:600 10px 'Roboto'; text-transform:uppercase; letter-spacing:.3px; color:var(--color-text-muted); }
+  select.heat-pick { width:100%; font-family:inherit; font-size:12.5px; padding:6px 9px; border:1px solid var(--color-border);
+                     border-radius:var(--radius-sm); background:#fff; color:var(--color-text-primary); }
+  @media (max-width:700px) { .heat-pick-bar .field { min-width:100%; } }
+
+  /* A2 heat roster — past / on-furnace / scheduled are colour-coded, not just badged */
+  .bm-table tbody tr.hr-past    { background:linear-gradient(90deg, rgba(46,125,50,.07), transparent 42%); }
+  .bm-table tbody tr.hr-current { background:linear-gradient(90deg, rgba(30,136,229,.16), rgba(30,136,229,.04) 55%); box-shadow:inset 3px 0 0 var(--color-primary); }
+  .bm-table tbody tr.hr-current td { font-weight:600; }
+  .bm-table tbody tr.hr-future  { background:transparent; color:var(--color-text-secondary); }
+  .bm-table tbody tr.hr-future td { opacity:.82; }
+  .bm-table tbody tr.is-selected { outline:2px solid var(--color-primary); outline-offset:-2px; }
+  .hr-live { color:var(--color-primary); animation:hrpulse 1.6s ease-in-out infinite; }
+  @keyframes hrpulse { 0%,100%{ opacity:1; transform:scale(1); } 50%{ opacity:.45; transform:scale(.88); } }
+  .hr-flag { color:var(--color-warning); }
+  .hr-key { display:inline-flex; align-items:center; gap:6px; font-size:10.5px; color:var(--color-text-muted); }
+  .hr-sw { width:16px; height:10px; border-radius:3px; display:inline-block; border:1px solid var(--color-border); }
+  .hr-sw.hr-past    { background:rgba(46,125,50,.25); }
+  .hr-sw.hr-current { background:var(--color-primary); border-color:var(--color-primary); }
+  .hr-sw.hr-future  { background:var(--color-bg-alt); }
   .hot-band  { border-left:3px solid var(--color-warning); }
   .kick-band { border-left:3px solid var(--color-danger); }
   .op-actions { display:flex; gap:8px; flex-wrap:wrap; }
@@ -34,6 +62,100 @@ let millLog = [];                              // Mill-L2 message stream
 let _smsSec = 15 * 3600 + 58 * 60;             // SMS reading clock (15:58:00)
 let _hsmSec = 18 * 3600 + 18 * 60;             // HSM mill clock  (18:18:00)
 
+/* ===================== A2 — HEAT ROSTER, PDI / PDO =====================
+   PDI (Primary Data In)  — setpoints MES sends DOWN to BOF-L2 at heat release.
+                            Issued for every heat: past, current and future.
+   PDO (Primary Data Out) — actuals BOF-L2 returns UP after blow and tap.
+                            Past heats have a complete one; the heat on the furnace has a
+                            partial one still streaming; a future heat has none at all.
+   (integration.html states this convention for the whole demo.) */
+const OPS_T0 = 14 * 60;                                   // shift B starts 14:00
+function opsClock(min) {
+  const t = ((OPS_T0 + Math.round(min)) % 1440 + 1440) % 1440;
+  return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
+}
+
+/* past (measured) + current (on the furnace) + future (scheduled, PDI issued) */
+function heatRoster() {
+  const cur = D.heat.no;
+  const past = D.heatHistory.map(x => Object.assign({}, x, { phase: 'past' }));
+  const sched = D.schedule.heats;
+  const ci = sched.findIndex(x => x.no === cur);
+  const base = ci >= 0 ? sched[ci] : {};
+  const current = Object.assign({}, base, {
+    no: cur, grade: D.heat.grade, ladle: D.heat.ladle, ccm: D.heat.castStrand,
+    bof: D.heat.currentUnit, tonnage: D.heat.plannedTapWt, tapAt: D.heat.enteredStep,
+    phase: 'current', pdo: D.currentPdo
+  });
+  // The campaign plan is relative to its own t=0, but the heat on the furnace is actually
+  // blowing at D.heat.enteredStep. Anchor the rest of the campaign to that, or scheduled
+  // heats read as taps that already happened.
+  const curMin = (function () {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(D.heat.enteredStep || '').trim());
+    return m ? (+m[1]) * 60 + (+m[2]) - OPS_T0 : 0;
+  })();
+  const offset = curMin - ((base && base.start) || 0);
+  const future = sched.slice(ci + 1).map(x => Object.assign({}, x, {
+    phase: 'future', tapAt: opsClock(x.start + offset)
+  }));
+  return past.concat([current], future);
+}
+function heatByNo(no) { return heatRoster().find(x => x.no === no) || null; }
+
+/* PDI is derived from the grade practice + the heat's tonnage — a new grade needs a
+   practice row and nothing else. */
+function pdiOf(hr) {
+  const pr = D.bofPractice[hr.grade] || D.bofPractice['IS 2062 E250'];
+  const g = D.gradeSpecs[hr.grade] || [];
+  const lim = el => g.find(x => x.el === el) || {};
+  const mid = el => { const s = lim(el); return s.min == null ? null : (s.min + s.max) / 2; };
+  const t = hr.tonnage || 165;
+  return {
+    no: 'PDI-' + hr.no + '-BOF', dest: 'BOF-L2',
+    tapTempC: pr.tapTempC, tapWtT: t, turndownC: pr.turndownC,
+    hmT: Math.round(t * pr.hmPct) / 100, scrapT: Math.round(t * (100 - pr.hmPct)) / 100,
+    o2Nm3: Math.round(t * pr.o2PerT), o2Rate: pr.o2Rate, blowMin: pr.blowMin,
+    lance: pr.lance, basicity: pr.basicity, note: pr.note,
+    aimMn: mid('Mn'), aimSi: mid('Si'), maxS: lim('S').max, maxP: lim('P').max
+  };
+}
+
+/* Slabs of a heat: measured for a past heat, part-cut for the current one, planned ahead. */
+const STEEL_T_M3 = 7.85;
+function opsSlabsOf(hr) {
+  const sl = (D.schedule && D.schedule.slab) || { thk: 210, width: 1750 };
+  const perM = sl.thk / 1000 * sl.width / 1000 * STEEL_T_M3;   // MT per metre of slab
+  const strand = String(hr.ccm || 'CCM1').slice(-1);
+  const t = (hr.pdo && hr.pdo.tapWt) || hr.tonnage || 165;
+  const n = hr.phase === 'past' ? ((hr.pdo && hr.pdo.slabs) || 6) : Math.max(4, Math.round(t / 27));
+  const usable = t - 2;                                     // skull / scrap loss
+  const each = Math.round(usable / n * 10) / 10;
+  const done = hr.phase === 'current' ? D.slabs.filter(s => s.heat === hr.no) : [];
+  const out = []; let acc = 0;
+  for (let i = 0; i < n; i++) {
+    const cut = done[i];
+    const wt = cut ? cut.wt : ((i === n - 1) ? Math.round((usable - acc) * 10) / 10 : each);
+    acc += wt;
+    const len = Math.round(wt / perM * 1000 / 10) * 10;
+    out.push({
+      id: cut ? cut.id : 'ISWCC' + strand + hr.no + 'S' + String(i + 1).padStart(3, '0'),
+      size: cut ? cut.size : sl.thk + ' × ' + sl.width + ' × ' + len + ' mm',
+      wt: wt, grade: hr.grade, strand: hr.ccm,
+      hotCharge: cut ? cut.hotCharge : (hr.hotCharge && i < 3),
+      state: cut ? 'Produced' : (hr.phase === 'past' ? 'Produced' : (hr.phase === 'current' ? 'Planned — not yet cut' : 'Planned'))
+    });
+  }
+  return out;
+}
+
+const PHASE = {
+  past:    { label: 'Cast',        cls: 'hr-past',    badge: 'success', icon: 'fa-circle-check' },
+  current: { label: 'On furnace',  cls: 'hr-current', badge: 'primary', icon: 'fa-fire' },
+  future:  { label: 'Scheduled',   cls: 'hr-future',  badge: 'neutral', icon: 'fa-clock' }
+};
+
+let selHeatNo = null;
+
 const tabs = MESC.tabs([
   { id: 'heat', label: 'Heat Lifecycle · SMS-2', icon: 'fa-fire',   render: renderHeat },
   { id: 'coil', label: 'HSM-2 Coil Tracking',    icon: 'fa-scroll', render: renderCoil }
@@ -43,20 +165,285 @@ body.appendChild(tabs);
 /* ===================== A2.1 — HEAT LIFECYCLE (SMS-2) ===================== */
 function renderHeat() {
   const wrap = h('div', {});
+  const listHost = h('div', {});
+  const selHost  = h('div', { class: 'mt-12' });
   const logHost  = h('div', { class: 'mt-12' });
   const geneHost = h('div', { class: 'mt-12' });
   const dynHost  = h('div', { class: 'mt-12' });
 
-  wrap.appendChild(summaryCard());
-  wrap.appendChild(pdoCard());
-  wrap.appendChild(slabPdoCard());
-  wrap.appendChild(liveParamsCard());
-  wrap.appendChild(logHost);
-  wrap.appendChild(geneHost);
-  wrap.appendChild(actionsCard());
-  wrap.appendChild(dynHost);
-  draw1();
+  if (!selHeatNo) selHeatNo = D.heat.no;          // land on the heat actually on the furnace
+  wrap.appendChild(listHost);
+  wrap.appendChild(selHost);
+  drawList(); drawSel();
   return wrap;
+
+  function drawList() { listHost.innerHTML = ''; listHost.appendChild(heatListCard()); }
+
+  function drawSel() {
+    selHost.innerHTML = '';
+    const hr = heatByNo(selHeatNo) || heatByNo(D.heat.no);
+    if (!hr) return;
+    selHost.appendChild(heatSlabsCard(hr));
+    selHost.appendChild(h('div', { class: 'card-grid cols-2 mt-12' }, [bofPdiCard(hr), bofPdoCard(hr)]));
+
+    if (hr.phase !== 'current') {
+      selHost.appendChild(h('div', { class: 'mt-12' }, [MESC.card({
+        title: 'Live tracking', icon: 'fa-tower-broadcast',
+        body: [MESC.alert('info', 'Not the heat on the furnace',
+          'Heat ' + hr.no + ' is ' + (hr.phase === 'past' ? 'already cast' : 'not started') + ', so there is no live L2 stream, genealogy-in-progress or confirmation action for it. ' +
+          'Select ' + D.heat.no + ' to return to the heat being blown now.'),
+          h('button', { class: 'btn btn-primary mt-8', onclick: () => { selHeatNo = D.heat.no; drawList(); drawSel(); } },
+            [MESC.icon('fa-fire'), 'Go to ' + D.heat.no + ' (on furnace)'])]
+      })]));
+      return;
+    }
+
+    selHost.appendChild(h('div', { class: 'mt-12' }, [summaryCard()]));
+    selHost.appendChild(pdoCard());
+    selHost.appendChild(slabPdoCard());
+    selHost.appendChild(liveParamsCard());
+    selHost.appendChild(logHost);
+    selHost.appendChild(geneHost);
+    selHost.appendChild(actionsCard());
+    selHost.appendChild(dynHost);
+    draw1();
+  }
+
+  /* Keep the roster to about eight rows so the picked heat's slabs are on screen
+     straight away; the selected row is scrolled into view after every redraw. */
+  function heatRosterBox(tbl) {
+    const box = h('div', { class: 'heat-roster-box' }, [tbl]);
+    setTimeout(() => {
+      const r = box.querySelector('tr.is-selected');
+      if (r) box.scrollTop = Math.max(0, r.offsetTop - box.clientHeight / 2 + r.offsetHeight / 2);
+    }, 0);
+    return box;
+  }
+
+  /* ---- Heat picker: dropdown for speed, table for the full picture ---- */
+  function heatPicker(roster) {
+    const sel = h('select', { class: 'heat-pick' });
+    [['past', 'Cast \u2014 PDI + PDO'], ['current', 'On the furnace'], ['future', 'Scheduled \u2014 PDI only']].forEach(pair => {
+      const grp = roster.filter(x => x.phase === pair[0]);
+      if (!grp.length) return;
+      const og = h('optgroup', { label: pair[1] + '  (' + grp.length + ')' });
+      grp.forEach(r => {
+        const o = h('option', { value: r.no }, [
+          r.no + '  \u00b7  ' + r.grade + '  \u00b7  ' + r.bof + '  \u00b7  tap ' + (r.tapAt || '\u2014') +
+          (r.pdo && r.pdo.flag ? '  \u00b7  deviation' : '')
+        ]);
+        if (r.no === selHeatNo) o.selected = true;
+        og.appendChild(o);
+      });
+      sel.appendChild(og);
+    });
+    sel.addEventListener('change', () => { selHeatNo = sel.value; drawList(); drawSel(); });
+    const hr = roster.find(x => x.no === selHeatNo);
+    return h('div', { class: 'heat-pick-bar' }, [
+      field('Heat', sel),
+      hr ? h('div', { class: 'row gap-6 wrap', style: 'align-items:center' }, [
+        MESC.badge(PHASE[hr.phase].label, PHASE[hr.phase].badge, PHASE[hr.phase].icon),
+        h('span', { class: 'pill' }, [MESC.icon('fa-flask-vial'), 'Ladle ' + hr.ladle]),
+        h('span', { class: 'pill' }, [MESC.icon('fa-arrows-split-up-and-left'), hr.ccm]),
+        h('span', { class: 'pill' }, [MESC.icon('fa-weight-hanging'), MESC.fmt(pdiOf(hr).tapWtT) + ' MT aim']),
+        hr.pdo && hr.pdo.flag ? MESC.badge('deviation recorded', 'warning', 'fa-triangle-exclamation') : null
+      ]) : null,
+      h('div', { class: 'ml-auto row gap-8' }, [
+        h('button', { class: 'btn btn-ghost btn-sm', disabled: selHeatNo === D.heat.no ? 'true' : null,
+          onclick: () => { selHeatNo = D.heat.no; drawList(); drawSel(); } },
+          [MESC.icon('fa-fire'), 'Jump to ' + D.heat.no + ' on the furnace'])
+      ])
+    ]);
+  }
+
+  /* ---- Heat list: every heat on the BOF line, past through scheduled ---- */
+  function heatListCard() {
+    const roster = heatRoster();
+    const n = p => roster.filter(x => x.phase === p).length;
+    return MESC.card({
+      title: 'Heats on the SMS-2 line', icon: 'fa-list-ol',
+      right: [MESC.badge(n('past') + ' cast', 'success'), MESC.badge('1 on furnace', 'primary', 'fa-fire'), MESC.badge(n('future') + ' scheduled', 'neutral')],
+      body: [
+        heatPicker(roster),
+        h('div', { class: 'row gap-12 wrap mb-8', style: 'align-items:center' }, [
+          h('span', { class: 'hint' }, [MESC.icon('fa-hand-pointer'), ' Pick from the dropdown, or click a row \u2014 both drive the same selection.']),
+          h('div', { class: 'ml-auto row gap-10 wrap' }, [
+            h('span', { class: 'hr-key' }, [h('i', { class: 'hr-sw hr-past' }), 'Cast — PDI + PDO']),
+            h('span', { class: 'hr-key' }, [h('i', { class: 'hr-sw hr-current' }), 'On furnace — PDI + partial PDO']),
+            h('span', { class: 'hr-key' }, [h('i', { class: 'hr-sw hr-future' }), 'Scheduled — PDI only'])
+          ])
+        ]),
+        heatRosterBox(MESC.table([
+          { key: 'no', label: 'Heat', render: r => h('span', { class: 'row gap-6', style: 'align-items:center' }, [
+              r.phase === 'current' ? h('i', { class: 'fa-solid fa-fire hr-live' }) : null,
+              h('span', { class: 'strong mono' }, [r.no])]) },
+          { key: 'phase', label: 'State', render: r => MESC.badge(PHASE[r.phase].label, PHASE[r.phase].badge, PHASE[r.phase].icon) },
+          { key: 'grade', label: 'Grade' },
+          { key: 'bof', label: 'BOF' },
+          { key: 'ladle', label: 'Ladle', render: r => h('span', { class: 'mono' }, [r.ladle]) },
+          { key: 'ccm', label: 'Strand' },
+          { key: 'tapAt', label: 'Tap', render: r => h('span', { class: 'mono hint' }, [r.tapAt || '—']) },
+          { key: 'plan', label: 'Tap wt — aim', num: true, render: r => h('span', { class: 'mono' }, [MESC.fmt(pdiOf(r).tapWtT) + ' MT']) },
+          { key: 'act', label: 'Tap wt — actual', num: true, render: r => (r.pdo && r.pdo.tapWt != null)
+              ? h('span', { class: 'mono strong' }, [MESC.fmt(r.pdo.tapWt) + ' MT'])
+              : h('span', { class: 'hint' }, [r.phase === 'current' ? 'at tap' : '—']) },
+          { key: 'pdi', label: 'PDI', render: () => MESC.badge('issued', 'info', 'fa-file-import') },
+          { key: 'pdo', label: 'PDO', render: r => r.phase === 'past' ? MESC.badge('received', 'success', 'fa-file-export')
+              : (r.phase === 'current' ? MESC.badge('streaming', 'warning', 'fa-tower-broadcast') : MESC.badge('awaited', 'neutral', 'fa-hourglass')) },
+          { key: 'flag', label: '', render: r => (r.pdo && r.pdo.flag) ? h('span', { title: r.pdo.flag }, [MESC.icon('fa-triangle-exclamation', 'hr-flag')]) : '' }
+        ], roster, {
+          rowClass: r => PHASE[r.phase].cls + (r.no === selHeatNo ? ' is-selected' : ''),
+          onRow: r => { selHeatNo = r.no; drawList(); drawSel(); }
+        }))
+      ]
+    });
+  }
+
+  /* ---- PDI — what MES sent down to BOF-L2 (every heat) ---- */
+  function bofPdiCard(hr) {
+    const d = pdiOf(hr);
+    const f = (v, u) => v == null ? '—' : (v + (u || ''));
+    return MESC.card({
+      title: 'PDI — Primary Data In · BOF practice (MES → BOF-L2)', icon: 'fa-file-import',
+      right: [MESC.badge(d.no, 'primary', 'fa-hashtag'),
+              hr.phase === 'future' ? MESC.badge('Issued with the schedule', 'info', 'fa-paper-plane')
+                                    : MESC.badge('Accepted by L2', 'success', 'fa-circle-check')],
+      body: [
+        MESC.kvGrid([
+          ['Heat', h('span', { class: 'mono strong' }, [hr.no])], ['Grade', hr.grade],
+          ['Furnace', hr.bof], ['Destination', MESC.badge('BOF-L2', 'info', 'fa-satellite-dish')]
+        ]),
+        h('div', { class: 'divider' }),
+        h('div', { class: 'section-title' }, [MESC.icon('fa-sliders'), 'Setpoints sent down']),
+        MESC.table([
+          { key: 'g', label: 'Group', render: r => MESC.badge(r[0], 'neutral') },
+          { key: 'p', label: 'Setpoint', render: r => h('span', { class: 'strong' }, [r[1]]) },
+          { key: 'v', label: 'Value', render: r => h('span', { class: 'mono' }, [r[2]]) },
+          { key: 't', label: 'Tolerance / basis', render: r => h('span', { class: 'hint' }, [r[3]]) }
+        ], [
+          ['Charge',    'Hot metal',            f(d.hmT, ' MT'),        'from BF tap ' + (hr.bfTap || '—')],
+          ['Charge',    'Scrap',                f(d.scrapT, ' MT'),     'yard mix, ≤ 12 %'],
+          ['Blow',      'Target tap temperature', f(d.tapTempC, ' °C'), '± 10 °C'],
+          ['Blow',      'Aim turndown C',       f(d.turndownC.toFixed(3), ' %'), 'grade practice'],
+          ['Blow',      'O₂ volume (aim)',      f(MESC.fmt(d.o2Nm3), ' Nm³'), 'at ' + d.o2Rate + ' Nm³/min'],
+          ['Blow',      'Blow time (aim)',      f(d.blowMin, ' min'),   '± 1.5 min'],
+          ['Blow',      'Lance practice',       d.lance,                'per grade'],
+          ['Slag',      'Target basicity (CaO/SiO₂)', f(d.basicity),    '± 0.2'],
+          ['Tap',       'Target tap weight',    f(MESC.fmt(d.tapWtT), ' MT'), '− 2 / + 3 MT'],
+          ['Chemistry', 'Aim Mn',               d.aimMn == null ? '—' : d.aimMn.toFixed(2) + ' %', 'grade aim'],
+          ['Chemistry', 'Aim Si',               d.aimSi == null ? '—' : d.aimSi.toFixed(2) + ' %', 'grade aim'],
+          ['Chemistry', 'Max S',                d.maxS == null ? '—' : d.maxS.toFixed(3) + ' %', 'TDC ceiling'],
+          ['Chemistry', 'Max P',                d.maxP == null ? '—' : d.maxP.toFixed(3) + ' %', 'TDC ceiling']
+        ]),
+        d.note ? MESC.alert('info', 'Grade practice note', d.note) : null,
+        h('div', { class: 'hint mt-8' }, [MESC.icon('fa-circle-info'),
+          ' PDI is issued the moment the heat is released to the schedule, which is why a heat two days out already has one. BOF-L2 loads the practice and acknowledges; nothing is measured yet.'])
+      ]
+    });
+  }
+
+  /* ---- PDO — what BOF-L2 returned (past: complete, current: partial, future: none) ---- */
+  function bofPdoCard(hr) {
+    const d = pdiOf(hr), a = hr.pdo;
+    if (hr.phase === 'future') {
+      return MESC.card({
+        title: 'PDO — Primary Data Out · BOF actuals (BOF-L2 → MES)', icon: 'fa-file-export',
+        right: MESC.badge('Awaited', 'neutral', 'fa-hourglass'),
+        body: [MESC.alert('info', 'No PDO yet',
+          'Heat ' + hr.no + ' is scheduled for ' + (hr.tapAt || 'later in the window') + ' and has not been blown. BOF-L2 returns the PDO at turndown and tap — tap temperature, tap weight, turndown chemistry, O₂ consumed and reblow count. Only the PDI exists at this point.')]
+      });
+    }
+    const dev = (act, aim, tol, unit, dp) => {
+      if (act == null) return { v: h('span', { class: 'hint' }, ['— awaited']), s: null };
+      const diff = act - aim;
+      const bad = Math.abs(diff) > tol;
+      return {
+        v: h('span', { class: 'row gap-6', style: 'align-items:center' }, [
+          h('span', { class: 'mono strong' }, [act.toFixed(dp == null ? 1 : dp) + (unit || '')]),
+          h('span', { class: bad ? 'strong' : 'hint', style: bad ? 'color:var(--color-danger)' : '' },
+            [(diff >= 0 ? '+' : '−') + Math.abs(diff).toFixed(dp == null ? 1 : dp)])
+        ]), s: bad
+      };
+    };
+    // S and P are TDC ceilings, not aims — report headroom against the limit, never a
+    // signed deviation from zero (which would just restate the measured value)
+    const cap = (act, max, unit, dp) => {
+      if (act == null) return { v: h('span', { class: 'hint' }, ['— awaited']), s: null };
+      if (max == null) return { v: h('span', { class: 'mono strong' }, [act.toFixed(dp) + (unit || '')]), s: null };
+      const over = act > max;
+      return {
+        v: h('span', { class: 'row gap-6', style: 'align-items:center' }, [
+          h('span', { class: 'mono strong' }, [act.toFixed(dp) + (unit || '')]),
+          over ? MESC.badge('over limit by ' + (act - max).toFixed(dp), 'danger')
+               : h('span', { class: 'hint' }, [(max - act).toFixed(dp) + ' headroom'])
+        ]), s: over
+      };
+    };
+    const rows = [
+      ['Tap', 'Tap temperature', dev(a.tapTempC, d.tapTempC, 10, ' °C', 0), d.tapTempC + ' °C ± 10'],
+      ['Tap', 'Tap weight', dev(a.tapWt, d.tapWtT, 3, ' MT', 1), d.tapWtT + ' MT − 2 / + 3'],
+      ['Blow', 'Turndown C', dev(a.turndownC, d.turndownC, 0.012, ' %', 3), d.turndownC.toFixed(3) + ' %'],
+      ['Blow', 'Blow time', dev(a.blowMin, d.blowMin, 1.5, ' min', 1), d.blowMin + ' min ± 1.5'],
+      ['Blow', 'O₂ consumed', dev(a.o2Nm3, d.o2Nm3, 400, ' Nm³', 0), MESC.fmt(d.o2Nm3) + ' Nm³'],
+      ['Chemistry', 'Mn', dev(a.Mn, d.aimMn, 0.15, ' %', 2), d.aimMn == null ? '—' : d.aimMn.toFixed(2) + ' %'],
+      ['Chemistry', 'Si', dev(a.Si, d.aimSi, 0.08, ' %', 2), d.aimSi == null ? '—' : d.aimSi.toFixed(2) + ' %'],
+      ['Chemistry', 'S', cap(a.S, d.maxS, ' %', 3), 'max ' + (d.maxS == null ? '—' : d.maxS.toFixed(3)) + ' %'],
+      ['Chemistry', 'P', cap(a.P, d.maxP, ' %', 3), 'max ' + (d.maxP == null ? '—' : d.maxP.toFixed(3)) + ' %']
+    ];
+    const off = rows.filter(r => r[2].s).length;
+    return MESC.card({
+      title: 'PDO — Primary Data Out · BOF actuals (BOF-L2 → MES)', icon: 'fa-file-export',
+      right: [MESC.badge('PDO-' + hr.no + '-BOF', 'primary', 'fa-hashtag'),
+              hr.phase === 'current' ? MESC.badge('Streaming — blow in progress', 'warning', 'fa-tower-broadcast')
+                : (off ? MESC.badge(off + ' outside tolerance', 'danger', 'fa-triangle-exclamation') : MESC.badge('All within tolerance', 'success', 'fa-circle-check'))],
+      body: [
+        hr.phase === 'current' && a.note ? MESC.alert('warning', 'Partial PDO', a.note) : null,
+        a.flag ? MESC.alert('warning', 'Deviation recorded', a.flag) : null,
+        MESC.table([
+          { key: 'g', label: 'Group', render: r => MESC.badge(r[0], 'neutral') },
+          { key: 'p', label: 'Measured', render: r => h('span', { class: 'strong' }, [r[1]]) },
+          { key: 'a', label: 'Actual · deviation', render: r => r[2].v },
+          { key: 'aim', label: 'PDI aim', render: r => h('span', { class: 'hint mono' }, [r[3]]) }
+        ], rows),
+        MESC.kvGrid([
+          ['Reblows', a.reblows == null ? '—' : (a.reblows ? MESC.badge(a.reblows + ' reblow', 'warning') : MESC.badge('none', 'success'))],
+          ['Lance condition', a.lanceWear || '—'],
+          ['Slabs cast', a.slabs == null ? h('span', { class: 'hint' }, ['not yet cast']) : String(a.slabs)],
+          ['Returned by', MESC.badge('BOF-L2', 'info', 'fa-satellite-dish')]
+        ]),
+        h('div', { class: 'hint mt-8' }, [MESC.icon('fa-circle-info'),
+          ' Deviation is measured against this heat\u2019s own PDI, not the grade standard — that is what makes a past heat auditable.'])
+      ]
+    });
+  }
+
+  /* ---- Every slab in the selected heat ---- */
+  function heatSlabsCard(hr) {
+    const slabs = opsSlabsOf(hr);
+    const tot = slabs.reduce((x, s) => x + s.wt, 0);
+    const cast = slabs.filter(s => s.state === 'Produced').length;
+    return MESC.card({
+      title: 'Slabs in heat ' + hr.no, icon: 'fa-layer-group',
+      right: [MESC.badge(slabs.length + ' slabs', 'primary', 'fa-layer-group'),
+              MESC.badge(MESC.fmt(Math.round(tot * 10) / 10) + ' MT', 'neutral'),
+              hr.phase === 'current' ? MESC.badge(cast + ' cut so far', 'warning', 'fa-scissors') : null],
+      body: [
+        hr.phase === 'future' ? MESC.alert('info', 'Planned cut',
+          'Heat ' + hr.no + ' has not been cast. These are the slabs the cut-to-length plan will produce at ' + hr.ccm + ' from a ' + pdiOf(hr).tapWtT + ' MT tap — ids are reserved, weights are nominal.') : null,
+        hr.phase === 'current' ? MESC.alert('warning', 'Cast in progress',
+          cast + ' of ' + slabs.length + ' slabs cut at ' + hr.ccm + '. The rest are planned cuts; each becomes a real slab record when the torch cuts it.') : null,
+        MESC.table([
+          { key: 'id', label: 'Slab ID', render: r => h('span', { class: 'mono strong' }, [r.id]) },
+          { key: 'size', label: 'Section (T × W × L)', render: r => h('span', { class: 'mono hint' }, [r.size]) },
+          { key: 'wt', label: 'Weight', num: true, render: r => MESC.fmt(r.wt) + ' MT' },
+          { key: 'grade', label: 'Grade' },
+          { key: 'strand', label: 'Strand' },
+          { key: 'charge', label: 'Charging', render: r => r.hotCharge ? MESC.badge('Hot charge', 'warning', 'fa-fire') : MESC.badge('Cold', 'neutral', 'fa-snowflake') },
+          { key: 'state', label: 'State', render: r => r.state === 'Produced' ? MESC.badge('Produced', 'success') : MESC.badge(r.state, 'neutral') }
+        ], slabs)
+      ]
+    });
+  }
 
   function draw1() {
     logHost.innerHTML  = ''; logHost.appendChild(manualLogCard());
@@ -96,7 +483,7 @@ function renderHeat() {
 
   // --- PDO: Production Data Order (grade practice + casting setpoints -> CCM-L2) ---
   function pdoCard() {
-    const pdoNo = 'PDO-' + D.heat.no + '-' + D.heat.castStrand;
+    const pdoNo = 'PDI-' + D.heat.no + '-' + D.heat.castStrand;
     const slab = (D.schedule && D.schedule.slab) || { thk: 210, width: 1250 };
     const g = D.gradeSpecs[D.heat.grade] || [];
     const spec = el => g.find(x => x.el === el);
@@ -120,11 +507,11 @@ function renderHeat() {
       { grp: 'Chemistry', p: 'Aim Si', v: aSi.v, tol: aSi.tol, src: 'Grade practice' }
     ];
     return MESC.card({
-      title: 'PDO — Production Data Order (setpoints → CCM-L2)', icon: 'fa-file-export',
+      title: 'PDI — Primary Data In · casting practice (MES → CCM-L2)', icon: 'fa-file-import',
       right: [MESC.badge(pdoNo, 'primary', 'fa-hashtag'), MESC.badge('Acknowledged by L2', 'success', 'fa-circle-check')],
       body: [
         MESC.kvGrid([
-          ['PDO No.', h('span', { class: 'mono strong' }, [pdoNo])],
+          ['PDI No.', h('span', { class: 'mono strong' }, [pdoNo])],
           ['Destination', MESC.badge('CCM-L2 (Level-2)', 'info', 'fa-satellite-dish')],
           ['Grade', D.heat.grade],
           ['Cast strand', D.heat.castStrand],
@@ -142,7 +529,7 @@ function renderHeat() {
           { key: 'tol', label: 'Tolerance', render: r => h('span', { class: 'hint' }, [r.tol]) },
           { key: 'src', label: 'Source', render: r => MESC.badge(r.src, r.src === 'Grade practice' ? 'info' : 'primary', 'fa-arrow-right-to-bracket') }
         ], setpts),
-        h('div', { class: 'hint mt-8' }, ['Production Data Order (grade practice, slab section, casting setpoints and aim chemistry) transmitted to CCM Level-2. L2 acknowledges and executes the practice; as-cast actuals stream back into Live Process Parameters below.'])
+        h('div', { class: 'hint mt-8' }, ['Primary Data In — grade practice, slab section, casting setpoints and aim chemistry — transmitted down to CCM Level-2. L2 acknowledges and executes the practice; the as-cast actuals come back up as the PDO (see Live Process Parameters below).'])
       ]
     });
   }
@@ -159,7 +546,7 @@ function renderHeat() {
       dest: dest(s), roll: rollOrder(s), status: s.status
     }));
     return MESC.card({
-      title: 'PDO — Slab Production Data Orders (CCM-L2 → HSM-2)', icon: 'fa-cubes',
+      title: 'PDO — Slab records parsed from CCM-L2 (Primary Data Out)', icon: 'fa-cubes',
       right: [MESC.badge(D.slabs.length + ' slab PDOs', 'primary', 'fa-layer-group'), MESC.badge('CCM-L2 → HSM-2', 'info', 'fa-arrow-right-to-bracket'), MESC.badge('Queued for SAP-PP', 'success', 'fa-clock')],
       body: [
         MESC.kvGrid([
@@ -319,7 +706,7 @@ function renderHeat() {
     ];
     return MESC.card({
       title: 'Slab Production Posting — Heat H2601', icon: 'fa-layer-group',
-      right: [MESC.badge('PDO → CCM-L2', 'info', 'fa-arrow-right-to-bracket'), MESC.badge('Queued for SAP-PP', 'success', 'fa-clock')],
+      right: [MESC.badge('PDO ← CCM-L2', 'info', 'fa-arrow-right-to-bracket'), MESC.badge('Queued for SAP-PP', 'success', 'fa-clock')],
       body: [
         MESC.table([
           { key: 'id', label: 'Slab ID', render: r => h('span', { class: 'mono strong' }, [r.id]) },
@@ -352,7 +739,7 @@ function renderHeat() {
           { key: 'dev', label: 'Deviation', num: true, render: r => h('span', { class: 'mono' }, [r.dev]) },
           { key: 'st', label: 'Status', render: r => r.ok ? MESC.badge('In spec', 'success', 'fa-check') : MESC.badge('Review', 'warning', 'fa-triangle-exclamation') }
         ], proc),
-        h('div', { class: 'hint mt-8' }, ['Slab IDs are 14–20 char alphanumeric. Process parameters are captured per production confirmation (CCM-L2 auto / PLC) and reconciled against PDO setpoints — all within tolerance. PDO sent to CCM-L2; production data + captured parameters queued for SAP-PP posting.'])
+        h('div', { class: 'hint mt-8' }, ['Slab IDs are 14–20 char alphanumeric. Process parameters are captured per production confirmation (CCM-L2 auto / PLC) and reconciled against the PDI setpoints — all within tolerance. The PDO came back from CCM-L2; production data + captured parameters queued for SAP-PP posting.'])
       ]
     });
   }
@@ -422,7 +809,7 @@ function renderHeat() {
   function postSlabs() {
     if (slabsPosted) { MESShell.toast('Slabs already posted', 'info'); return; }
     slabsPosted = true; draw1();
-    MESShell.toast('PDO sent to CCM-L2 — 2 slabs queued for SAP-PP posting', 'success');
+    MESShell.toast('PDO parsed from CCM-L2 — 2 slab records created, queued for SAP-PP posting', 'success');
   }
 }
 
@@ -448,16 +835,16 @@ function renderCoil() {
   };
 
   // per-slab progress: id -> { pdo, pdi, coiled }
-  const prog = id => slabProg[id] || { pdo: false, pdi: false, coiled: false };
-  const setProg = (id, patch) => { slabProg[id] = Object.assign({ pdo: false, pdi: false, coiled: false }, slabProg[id], patch); };
+  const prog = id => slabProg[id] || { sentPdi: false, gotPdo: false, coiled: false };
+  const setProg = (id, patch) => { slabProg[id] = Object.assign({ sentPdi: false, gotPdo: false, coiled: false }, slabProg[id], patch); };
   const sel = () => inv[selSlab] || inv[0];
   const isKicked = id => kickbacks.some(k => k.slabId === id);
   const slabStatus = s => {
     const p = prog(s.id);
     if (isKicked(s.id)) return MESC.badge('Kicked back', 'danger', 'fa-rotate-left');
     if (p.coiled) return MESC.badge('Coiled', 'success', 'fa-check');
-    if (p.pdi)    return MESC.badge('Rolling', 'info', 'fa-gears');
-    if (p.pdo)    return MESC.badge('PDO sent', 'info', 'fa-share');
+    if (p.gotPdo)    return MESC.badge('Rolling', 'info', 'fa-gears');
+    if (p.sentPdi)    return MESC.badge('PDI sent', 'info', 'fa-share');
     return MESC.badge('In inventory', 'neutral');
   };
 
@@ -514,12 +901,12 @@ function renderCoil() {
     const s = sel();
     const p = prog(s.id);
     const kicked = isKicked(s.id);
-    const pdoOff = (p.pdo || kicked) ? 'true' : null;
-    const pdiOff = (!p.pdo || p.coiled || kicked) ? 'true' : null;
+    const pdiSentOff = (p.sentPdi || kicked) ? 'true' : null;
+    const pdoGotOff = (!p.sentPdi || p.coiled || kicked) ? 'true' : null;
     const badge = kicked ? MESC.badge('Kicked back', 'danger', 'fa-rotate-left')
       : p.coiled ? MESC.badge('Coil received', 'success', 'fa-check')
-      : p.pdi ? MESC.badge('PDI received', 'info')
-      : p.pdo ? MESC.badge('PDO sent', 'info') : MESC.badge('Ready', 'neutral');
+      : p.gotPdo ? MESC.badge('PDO received', 'info')
+      : p.sentPdi ? MESC.badge('PDI sent', 'info') : MESC.badge('Ready', 'neutral');
     return MESC.card({
       title: 'Rolling Order Exchange — Mill-L2', icon: 'fa-satellite-dish', right: badge,
       body: [
@@ -531,23 +918,23 @@ function renderCoil() {
           ['Charge', s.charge === 'Hot' ? 'Hot · ' + s.surf + ' °C' : 'Cold · ' + s.surf + ' °C'],
           ['Status', slabStatus(s)]
         ]),
-        flowStepper(D.hsmRoute, p.coiled ? D.hsmRoute.length - 1 : (p.pdo ? 1 : 0), p.pdo),
+        flowStepper(D.hsmRoute, p.coiled ? D.hsmRoute.length - 1 : (p.sentPdi ? 1 : 0), p.sentPdi),
         h('div', { class: 'op-actions mt-12' }, [
-          h('button', { class: 'btn btn-primary', disabled: pdoOff, onclick: generatePdo }, [MESC.icon('fa-file-export'), 'Generate PDO']),
-          h('button', { class: 'btn btn-outline', disabled: pdiOff, onclick: getPdi }, [MESC.icon('fa-file-import'), 'Get PDI for coils']),
+          h('button', { class: 'btn btn-primary', disabled: pdiSentOff, onclick: issuePdi }, [MESC.icon('fa-file-import'), 'Issue PDI to Mill-L2']),
+          h('button', { class: 'btn btn-outline', disabled: pdoGotOff, onclick: getPdo }, [MESC.icon('fa-file-export'), 'Get PDO from Mill-L2']),
           h('button', { class: 'btn btn-warning', onclick: openKickbackModal }, [MESC.icon('fa-rotate-left'), 'Record Kickback'])
         ]),
-        p.pdo ? pdoBlock(s) : h('div', { class: 'hint mt-8' }, ['Generate the rolling PDO (Production Data Order) to push the selected slab → coil rolling instruction to Mill-L2, then Get PDI to pull the coil input practice back.']),
-        p.pdi ? pdiBlock(s) : null,
+        p.sentPdi ? pdiSentBlock(s) : h('div', { class: 'hint mt-8' }, ['Issue the rolling PDI (Primary Data In) to push the selected slab → coil practice down to Mill-L2, then Get PDO to pull the as-rolled coil record back up.']),
+        p.gotPdo ? pdoGotBlock(s) : null,
         h('div', { class: 'section-title mt-12' }, [MESC.icon('fa-satellite-dish'), 'Mill-L2 message log']),
         MESC.messageLog(millLog.length ? millLog : [{ ts: '—', text: 'No messages yet — select a slab and generate its PDO to open the Mill-L2 channel.', cls: '' }])
       ]
     });
   }
-  function pdoBlock(s) {
+  function pdiSentBlock(s) {
     return h('div', {}, [
       h('div', { class: 'divider' }),
-      h('div', { class: 'section-title' }, [MESC.icon('fa-file-export'), 'PDO — rolling production data order (MES → Mill-L2)']),
+      h('div', { class: 'section-title' }, [MESC.icon('fa-file-import'), 'PDI — Primary Data In · rolling practice (MES → Mill-L2)']),
       MESC.table([
         { key: 'rol', label: 'Rolling order', render: r => h('span', { class: 'mono strong' }, ['ROL-' + r.coilRef]) },
         { key: 'id', label: 'Slab ID', render: r => h('span', { class: 'mono' }, [r.id]) },
@@ -555,16 +942,16 @@ function renderCoil() {
         { key: 'gauge', label: 'Target thickness', render: r => r.gauge.toFixed(2) + ' mm' },
         { key: 'width', label: 'Width', render: r => r.width + ' mm' },
         { key: 'coilRef', label: 'Target coil', render: r => h('span', { class: 'mono' }, [r.coilRef]) },
-        { key: 'st', label: 'Status', render: () => MESC.badge('Sent → L2', 'info', 'fa-share') }
+        { key: 'st', label: 'Status', render: () => MESC.badge('PDI sent → L2', 'info', 'fa-share') }
       ], [s]),
-      h('div', { class: 'mt-8' }, [MESC.badge('PDO → Mill-L2 · rolling order for ' + s.coilRef, 'info', 'fa-arrow-right-to-bracket')])
+      h('div', { class: 'mt-8' }, [MESC.badge('PDI → Mill-L2 · rolling practice for ' + s.coilRef, 'info', 'fa-arrow-right-to-bracket')])
     ]);
   }
-  function pdiBlock(s) {
+  function pdoGotBlock(s) {
     const pr = PRACTICE[s.grade] || { fin: 870, coil: 610 };
     return h('div', {}, [
       h('div', { class: 'divider' }),
-      h('div', { class: 'section-title' }, [MESC.icon('fa-file-import'), 'PDI — coil input practice (Mill-L2 → MES)']),
+      h('div', { class: 'section-title' }, [MESC.icon('fa-file-export'), 'PDO — Primary Data Out · as-rolled coil record (Mill-L2 → MES)']),
       MESC.table([
         { key: 'coilRef', label: 'Coil', render: r => h('span', { class: 'mono strong' }, [r.coilRef]) },
         { key: 'grade', label: 'Grade' },
@@ -572,9 +959,9 @@ function renderCoil() {
         { key: 'width', label: 'Aim width', render: r => r.width + ' mm' },
         { key: 'fin', label: 'Finishing temp', render: () => pr.fin + ' °C' },
         { key: 'coil', label: 'Coiling temp', render: () => pr.coil + ' °C' },
-        { key: 'src', label: 'Source', render: () => MESC.badge('PDI ← L2', 'primary', 'fa-arrow-right-to-bracket') }
+        { key: 'src', label: 'Source', render: () => MESC.badge('PDO ← L2', 'primary', 'fa-arrow-right-to-bracket') }
       ], [s]),
-      MESC.alert('info', 'PDI received', 'Coil practice for ' + s.coilRef + ' received from Mill-L2. Mill rolled slab ' + s.id + ' to practice; coil production record returned to MES (see Generated Coils below).')
+      MESC.alert('info', 'PDO received', 'As-rolled record for ' + s.coilRef + ' returned by Mill-L2. The mill rolled slab ' + s.id + ' to the PDI practice; the measured coil record came back up to MES (see Generated Coils below).')
     ]);
   }
 
@@ -634,22 +1021,22 @@ function renderCoil() {
   }
 
   // --- handlers (operate on the selected slab) ---
-  function generatePdo() {
+  function issuePdi() {
     const s = sel();
-    if (prog(s.id).pdo) { MESShell.toast('PDO already generated for ' + s.id, 'info'); return; }
-    setProg(s.id, { pdo: true });
-    millLog.push({ ts: millStamp(), tag: 'MILL-L2', text: 'PDO received — rolling order ROL-' + s.coilRef + ' for slab ' + s.id + ' (→ coil ' + s.coilRef + ').', cls: 'in' });
+    if (prog(s.id).sentPdi) { MESShell.toast('PDI already issued for ' + s.id, 'info'); return; }
+    setProg(s.id, { sentPdi: true });
+    millLog.push({ ts: millStamp(), tag: 'MILL-L2', text: 'PDI accepted — rolling practice ROL-' + s.coilRef + ' loaded for slab ' + s.id + ' (→ coil ' + s.coilRef + ').', cls: 'in' });
     draw2();
-    MESShell.toast('PDO generated — rolling order for ' + s.id + ' sent to Mill-L2', 'success');
+    MESShell.toast('PDI issued — rolling practice for ' + s.id + ' sent down to Mill-L2', 'success');
   }
-  function getPdi() {
+  function getPdo() {
     const s = sel();
-    if (!prog(s.id).pdo || prog(s.id).coiled) return;
-    setProg(s.id, { pdi: true, coiled: true });
+    if (!prog(s.id).sentPdi || prog(s.id).coiled) return;
+    setProg(s.id, { gotPdo: true, coiled: true });
     const c = coilFor(s);
-    millLog.push({ ts: millStamp(), tag: 'MILL-L2', text: 'PDI issued for coil ' + s.coilRef + '; mill rolled slab ' + s.id + ' — coil ' + c.id + ' returned to MES.', cls: 'ok' });
+    millLog.push({ ts: millStamp(), tag: 'MILL-L2', text: 'PDO returned for coil ' + s.coilRef + '; mill rolled slab ' + s.id + ' — coil ' + c.id + ' recorded in MES.', cls: 'ok' });
     draw2();
-    MESShell.toast('PDI received & coil rolled — ' + c.id + ' in MES', 'success');
+    MESShell.toast('PDO received & coil rolled — ' + c.id + ' in MES', 'success');
   }
   function openKickbackModal() {
     const s = sel();

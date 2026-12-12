@@ -59,11 +59,282 @@ window.MES_DATA = {
   },
   mechSpec: { ys: '250 MPa min', uts: '410–510 MPa', elong: '23% min' },
 
+  /* ---- TECHNICAL DELIVERY CONDITIONS (TDC) ----
+     Per-grade base TDC (the standard the grade is sold against) + per-order-line overlay
+     (what this customer added on top). A real TDC is contracted per order line, not per grade:
+     the base comes from the product standard, the overlay from the customer's own spec sheet.
+     Rendered on click of an order line in A1.1 Order Management. */
+  tdc: {
+    grades: {
+      'IS 2062 E250': {
+        standard: 'IS 2062 : 2011', designation: 'E250 Grade BR', delivery: 'As-rolled',
+        dimStd: 'IS 1852 (rolling tolerances)',
+        chem: [
+          { el: 'C',  unit: '%', stdMax: 0.220, aimMin: 0.040, aimMax: 0.090 },
+          { el: 'Mn', unit: '%', stdMax: 1.500, aimMin: 0.900, aimMax: 1.400 },
+          { el: 'S',  unit: '%', stdMax: 0.045, aimMin: 0.000, aimMax: 0.020 },
+          { el: 'P',  unit: '%', stdMax: 0.045, aimMin: 0.000, aimMax: 0.030 },
+          { el: 'Si', unit: '%', stdMax: 0.400, aimMin: 0.100, aimMax: 0.250 }
+        ],
+        ce: { formula: 'C + Mn/6', max: 0.42 },
+        mech: [
+          ['Yield strength', '250 MPa min'], ['Tensile strength', '410 MPa min'],
+          ['Elongation', '23 % min (GL 5.65√So)'], ['Bend test', '180° / 3t — no cracking'],
+          ['Impact (Charpy V)', '27 J min avg @ 0 °C']
+        ],
+        tol: [
+          ['Thickness', '± 0.17 mm'], ['Width', '+ 15 / − 0 mm'],
+          ['Camber', '0.5 % max over any 2 000 mm'], ['Flatness', '8 mm max per m']
+        ],
+        surface: 'Free from harmful defects per IS 2062 cl. 10. Mill-edge, de-scaled.',
+        coil: [['Bore (ID)', '762 mm'], ['OD', '1 200 – 1 900 mm'], ['Coil weight', '25 MT max'], ['Edge', 'Mill edge']],
+        testing: [
+          { test: 'Ladle analysis', freq: '1 per heat', basis: 'IS 228' },
+          { test: 'Tensile', freq: '1 per heat per 40 MT', basis: 'IS 1608' },
+          { test: 'Bend', freq: '1 per heat', basis: 'IS 1599' },
+          { test: 'Charpy V-notch', freq: '1 set (3 specimens) per heat', basis: 'IS 1757' }
+        ],
+        cert: 'EN 10204 3.1 — works test certificate', inspection: 'In-house QA · TPI waived',
+        marking: 'Stencil: heat no · grade · size · coil no · works mark',
+        packing: 'Strapped, no wrapping (domestic despatch)'
+      },
+
+      'IS 2062 E350': {
+        standard: 'IS 2062 : 2011', designation: 'E350 Grade BR', delivery: 'As-rolled',
+        dimStd: 'IS 1852 (rolling tolerances)',
+        chem: [
+          { el: 'C',  unit: '%', stdMax: 0.200, aimMin: 0.120, aimMax: 0.180 },
+          { el: 'Mn', unit: '%', stdMax: 1.500, aimMin: 1.000, aimMax: 1.450 },
+          { el: 'S',  unit: '%', stdMax: 0.045, aimMin: 0.000, aimMax: 0.020 },
+          { el: 'P',  unit: '%', stdMax: 0.045, aimMin: 0.000, aimMax: 0.030 },
+          { el: 'Si', unit: '%', stdMax: 0.450, aimMin: 0.150, aimMax: 0.350 }
+        ],
+        ce: { formula: 'C + Mn/6', max: 0.47 },
+        mech: [
+          ['Yield strength', '350 MPa min'], ['Tensile strength', '490 MPa min'],
+          ['Elongation', '22 % min (GL 5.65√So)'], ['Bend test', '180° / 3t — no cracking'],
+          ['Impact (Charpy V)', '27 J min avg @ 0 °C']
+        ],
+        tol: [
+          ['Thickness', '± 0.3 mm (t ≤ 16 mm)'], ['Width', '+ 20 / − 0 mm'],
+          ['Camber', '0.5 % max over any 2 000 mm'], ['Flatness', '8 mm max per m']
+        ],
+        surface: 'Free from harmful defects per IS 2062 cl. 10. Mill-edge, de-scaled.',
+        coil: [['Bore (ID)', '762 mm'], ['OD', '1 200 – 1 900 mm'], ['Coil weight', '25 MT max'], ['Edge', 'Mill edge']],
+        testing: [
+          { test: 'Ladle analysis', freq: '1 per heat', basis: 'IS 228' },
+          { test: 'Tensile', freq: '1 per heat per 40 MT', basis: 'IS 1608' },
+          { test: 'Bend', freq: '1 per heat', basis: 'IS 1599' },
+          { test: 'Charpy V-notch', freq: '1 set (3 specimens) per heat', basis: 'IS 1757' }
+        ],
+        cert: 'EN 10204 3.1 — works test certificate', inspection: 'In-house QA · TPI waived',
+        marking: 'Stencil: heat no · grade · size · plate/coil no · works mark',
+        packing: 'Strapped, no wrapping (domestic despatch)'
+      },
+
+      'SAILMA 350': {
+        standard: 'IS 8500 : 1991', designation: 'Fe 490 (SAILMA 350 HI)', delivery: 'As-rolled',
+        dimStd: 'IS 1852 (rolling tolerances)',
+        chem: [
+          { el: 'C',  unit: '%', stdMax: 0.200, aimMin: 0.120, aimMax: 0.170 },
+          { el: 'Mn', unit: '%', stdMax: 1.500, aimMin: 0.700, aimMax: 1.400 },
+          { el: 'S',  unit: '%', stdMax: 0.045, aimMin: 0.000, aimMax: 0.025 },
+          { el: 'P',  unit: '%', stdMax: 0.045, aimMin: 0.000, aimMax: 0.030 },
+          { el: 'Si', unit: '%', stdMax: 0.500, aimMin: 0.100, aimMax: 0.350 }
+        ],
+        ce: { formula: 'C + Mn/6', max: 0.44 },
+        mech: [
+          ['Yield strength', '350 MPa min'], ['Tensile strength', '490 – 610 MPa'],
+          ['Elongation', '22 % min (GL 5.65√So)'], ['Bend test', '180° / 2t — no cracking'],
+          ['Impact (Charpy V)', 'Not contracted']
+        ],
+        tol: [
+          ['Thickness', '± 0.22 mm'], ['Width', '+ 15 / − 0 mm'],
+          ['Camber', '0.5 % max over any 2 000 mm'], ['Flatness', '8 mm max per m']
+        ],
+        surface: 'Free from harmful defects per IS 8500 cl. 9. Mill-edge, de-scaled.',
+        coil: [['Bore (ID)', '762 mm'], ['OD', '1 200 – 1 900 mm'], ['Coil weight', '25 MT max'], ['Edge', 'Mill edge']],
+        testing: [
+          { test: 'Ladle analysis', freq: '1 per heat', basis: 'IS 228' },
+          { test: 'Tensile', freq: '1 per heat per 40 MT', basis: 'IS 1608' },
+          { test: 'Bend', freq: '1 per heat', basis: 'IS 1599' }
+        ],
+        cert: 'EN 10204 3.1 — works test certificate', inspection: 'In-house QA · TPI waived',
+        marking: 'Stencil: heat no · grade · size · coil no · works mark',
+        packing: 'Strapped, no wrapping (domestic despatch)'
+      },
+
+      'API 5L X60': {
+        standard: 'API 5L 46th ed. · PSL2', designation: 'X60M (L415M)', delivery: 'Thermo-mechanically rolled (TMCP)',
+        dimStd: 'API 5L Table 11 (strip for welded pipe)',
+        chem: [
+          { el: 'C',       unit: '%', stdMax: 0.160, aimMin: 0.060, aimMax: 0.120 },
+          { el: 'Mn',      unit: '%', stdMax: 1.400, aimMin: 1.000, aimMax: 1.350 },
+          { el: 'S',       unit: '%', stdMax: 0.015, aimMin: 0.000, aimMax: 0.006 },
+          { el: 'P',       unit: '%', stdMax: 0.020, aimMin: 0.000, aimMax: 0.015 },
+          { el: 'Si',      unit: '%', stdMax: 0.400, aimMin: 0.150, aimMax: 0.350 },
+          { el: 'Nb+V+Ti', unit: '%', stdMax: 0.150, aimMin: 0.040, aimMax: 0.110 }
+        ],
+        ce: { formula: 'Pcm (C ≤ 0.12 %)', max: 0.25 },
+        mech: [
+          ['Yield strength', '415 – 565 MPa'], ['Tensile strength', '520 – 760 MPa'],
+          ['YS / UTS ratio', '0.93 max'], ['Elongation', 'Per API 5L eq. (2 " GL)'],
+          ['Impact (Charpy V)', '40 J min avg @ 0 °C'], ['DWTT', '85 % shear min @ 0 °C']
+        ],
+        tol: [
+          ['Thickness', '± 0.15 mm'], ['Width', '+ 10 / − 0 mm'],
+          ['Camber', '0.2 % max over any 2 000 mm'], ['Flatness', '5 mm max per m']
+        ],
+        surface: 'No repair welding. No laps, slivers or scabs. Trimmed edge, 100 % UT of strip body.',
+        coil: [['Bore (ID)', '762 mm'], ['OD', '1 400 – 1 900 mm'], ['Coil weight', '28 MT max'], ['Edge', 'Trimmed — no coil-end welds']],
+        testing: [
+          { test: 'Ladle + product analysis', freq: '1 per heat + 1 per coil', basis: 'API 5L / ISO 14284' },
+          { test: 'Tensile (transverse)', freq: '1 per coil', basis: 'ASTM A370' },
+          { test: 'Charpy V-notch', freq: '1 set per coil', basis: 'ASTM A370' },
+          { test: 'DWTT', freq: '1 set per heat', basis: 'API RP 5L3' },
+          { test: 'Ultrasonic — body', freq: '100 %', basis: 'ASTM A578 Lvl B' }
+        ],
+        cert: 'EN 10204 3.2 — countersigned by TPI', inspection: 'Third-party inspection MANDATORY · customer may witness',
+        marking: 'Hard stamp + stencil: API monogram · heat · coil · PSL2 · spec level',
+        packing: 'Eye-to-sky, edge-protected, VCI wrapped (export)'
+      },
+
+      'DC01': {
+        standard: 'EN 10130 : 2006', designation: 'DC01 (Fe P01) · finish b, surface B', delivery: 'Cold rolled, skin-passed, annealed',
+        dimStd: 'EN 10131 (CR tolerances)',
+        chem: [
+          { el: 'C',  unit: '%', stdMax: 0.120, aimMin: 0.020, aimMax: 0.070 },
+          { el: 'Mn', unit: '%', stdMax: 0.600, aimMin: 0.150, aimMax: 0.400 },
+          { el: 'S',  unit: '%', stdMax: 0.045, aimMin: 0.000, aimMax: 0.018 },
+          { el: 'P',  unit: '%', stdMax: 0.045, aimMin: 0.000, aimMax: 0.020 }
+        ],
+        ce: { formula: 'Not contracted', max: null },
+        mech: [
+          ['Yield strength', '280 MPa max'], ['Tensile strength', '270 – 410 MPa'],
+          ['Elongation', '28 % min (A80)'], ['r̄ value', 'Not contracted for DC01'],
+          ['Hardness', '≤ 65 HRB']
+        ],
+        tol: [
+          ['Thickness', '± 0.05 mm (EN 10131 normal)'], ['Width', '+ 4 / − 0 mm'],
+          ['Camber', '2 mm max per 2 000 mm'], ['Flatness', '6 mm max per m']
+        ],
+        surface: 'Surface B both faces (one face free from defects impairing paint). Finish b — bright. Lightly oiled.',
+        coil: [['Bore (ID)', '508 mm'], ['OD', '1 000 – 1 500 mm'], ['Coil weight', '12 MT max'], ['Edge', 'Trimmed']],
+        testing: [
+          { test: 'Ladle analysis', freq: '1 per heat', basis: 'EN 10130' },
+          { test: 'Tensile (A80)', freq: '1 per coil', basis: 'EN ISO 6892-1' },
+          { test: 'Surface roughness Ra', freq: '1 per coil', basis: 'EN 10049' }
+        ],
+        cert: 'EN 10204 3.1 — works test certificate', inspection: 'In-house QA · TPI waived',
+        marking: 'Adhesive label: grade · finish · coil no · heat · weight',
+        packing: 'Eye-to-sky, oiled, VCI paper + steel outer'
+      }
+    },
+
+    /* Per-order-line overlay, keyed 'SO/line'. `tighter` rows override the grade base and are
+       shown struck-through against the standard value; `extras` are added requirements. */
+    orders: {
+      'SO-2026-04455/10': {
+        ref: 'CM-TDC-HR-0149 Rev 4', agreed: '02 Jul 2026',
+        tighter: [['Carbon equivalent', '0.42 max', '0.40 max'], ['Sulphur', '0.045 % max', '0.012 % max']],
+        extras: [
+          'Customer witness on the first heat of the campaign (press-shop formability release).',
+          'Coil weight 18 MT max — hoist limit at the customer de-coiler.',
+          'Test certificate to carry the press-shop part number against each coil.'
+        ]
+      },
+      'SO-2026-04460/20': {
+        ref: 'ZA-SPEC-CR-DC01-22 Rev 2', agreed: '03 Jul 2026',
+        tighter: [['Surface roughness Ra', 'Not contracted', '0.8 – 1.4 µm'], ['Thickness', '± 0.05 mm', '± 0.03 mm']],
+        extras: [
+          'Surface B required on BOTH faces (standard DC01 contracts one face).',
+          'Oiling 0.8 – 1.5 g/m² per face — dry coils rejected at receipt.',
+          'Stacked-coil storage not permitted; eye-to-sky only.'
+        ]
+      },
+      'SO-2026-04468/10': {
+        ref: 'NP-BOILER-TDC-2026-07 Rev 1', agreed: '04 Jul 2026',
+        tighter: [['Impact (Charpy V)', '27 J min avg @ 0 °C', '40 J min avg @ − 20 °C'], ['Delivery condition', 'As-rolled', 'Normalised']],
+        extras: [
+          'Ultrasonic testing 100 % per IS 4225 — boiler-grade plate.',
+          'Through-thickness tensile, 1 per plate.',
+          'Simulated post-weld heat treatment coupon per heat.',
+          'Third-party inspection by the customer’s nominated agency; EN 10204 3.2 certificate.'
+        ]
+      },
+      'SO-2026-04474/10': {
+        ref: 'MSW-API-X60-PSL2-03 Rev 6', agreed: '05 Jul 2026',
+        tighter: [['Sulphur', '0.015 % max', '0.004 % max'], ['DWTT', '85 % shear @ 0 °C', '85 % shear @ − 10 °C']],
+        extras: [
+          'Sour-service screening: HIC test per NACE TM0284, 1 per heat.',
+          'No coil-end welds anywhere in the delivered strip.',
+          'Strip body UT 100 % plus 50 mm edge zone.',
+          'TPI mandatory — certificate countersigned before despatch.'
+        ]
+      },
+      'SO-2026-04477/10': {
+        ref: 'CF-PLATE-TDC-11 Rev 2', agreed: '06 Jul 2026',
+        tighter: [['Flatness', '8 mm max per m', '4 mm max per m']],
+        extras: [
+          'Ultrasonic testing per IS 4225, acceptance level 2 — laser-cutting application.',
+          'Plates to be delivered shot-blasted and primed.'
+        ]
+      }
+    }
+  },
+
   /* ---- The tracked heat ---- */
   heat: {
     no: 'H2601', grade: 'IS 2062 E250', ladle: 'L-02', castStrand: 'CCM1',
     currentUnit: 'BOF1', currentStep: 'Blowing', enteredStep: '15:42', elapsed: '11 min',
     chemistryStatus: 'Pending', plannedTapWt: 165, uom: 'MT'
+  },
+
+  /* ---- BOF PRACTICE + HEAT HISTORY (PDI / PDO) ----
+     PDI (Primary Data In)  = setpoints MES sends DOWN to BOF-L2 when the heat is released.
+                              Exists for every heat: past, current and future.
+     PDO (Primary Data Out) = actuals BOF-L2 sends BACK UP after the blow and tap.
+                              Exists only once the heat has run — a future heat has none.
+     Per-grade practice below; PDI for any heat is derived from it, so a new grade needs no
+     new row here beyond its practice. Past heats carry their measured PDO. */
+  bofPractice: {
+    'IS 2062 E250': { tapTempC: 1665, turndownC: 0.055, hmPct: 90, o2Rate: 720, o2PerT: 52, blowMin: 17.5, lance: 'Pattern B · 3-step', basicity: 3.2, note: '' },
+    'IS 2062 E350': { tapTempC: 1672, turndownC: 0.070, hmPct: 89, o2Rate: 735, o2PerT: 54, blowMin: 18.2, lance: 'Pattern B · 3-step', basicity: 3.3, note: '' },
+    'SAILMA 350':   { tapTempC: 1668, turndownC: 0.065, hmPct: 89, o2Rate: 730, o2PerT: 53, blowMin: 18.0, lance: 'Pattern B · 3-step', basicity: 3.3, note: '' },
+    'API 5L X60':   { tapTempC: 1680, turndownC: 0.040, hmPct: 93, o2Rate: 755, o2PerT: 57, blowMin: 19.4, lance: 'Pattern D · low-S', basicity: 3.8, note: 'Double-slag low-sulphur practice; de-S in KR mandatory before charge.' }
+  },
+
+  /* Heats already blown and tapped. `pdo` is what BOF-L2 actually returned. */
+  heatHistory: [
+    { no: 'H2595', grade: 'IS 2062 E250', ladle: 'L-01', bfTap: 'BF2-T4515', bof: 'BOF1', ccm: 'CCM1', tapAt: '11:14', shift: 'A', tonnage: 164,
+      pdo: { tapTempC: 1668, tapWt: 164.2, blowMin: 17.2, o2Nm3: 8520, turndownC: 0.052, Mn: 1.02, Si: 0.19, S: 0.011, P: 0.021, reblows: 0, slabs: 6, lanceWear: 'OK' } },
+    { no: 'H2596', grade: 'IS 2062 E250', ladle: 'L-03', bfTap: 'BF2-T4516', bof: 'BOF2', ccm: 'CCM2', tapAt: '12:02', shift: 'A', tonnage: 163,
+      pdo: { tapTempC: 1659, tapWt: 162.1, blowMin: 18.6, o2Nm3: 8710, turndownC: 0.061, Mn: 0.97, Si: 0.21, S: 0.014, P: 0.024, reblows: 1, slabs: 6, lanceWear: 'OK',
+             flag: 'Turndown temperature 1659 °C — 6 °C under aim; one reblow of 1.4 min to correct carbon.' } },
+    { no: 'H2597', grade: 'IS 2062 E350', ladle: 'L-05', bfTap: 'BF3-T7801', bof: 'BOF3', ccm: 'CCM1', tapAt: '12:46', shift: 'A', tonnage: 165,
+      pdo: { tapTempC: 1674, tapWt: 165.4, blowMin: 18.0, o2Nm3: 8940, turndownC: 0.072, Mn: 1.21, Si: 0.28, S: 0.013, P: 0.023, reblows: 0, slabs: 6, lanceWear: 'OK' } },
+    { no: 'H2598', grade: 'API 5L X60', ladle: 'L-02', bfTap: 'BF3-T7802', bof: 'BOF1', ccm: 'CCM2', tapAt: '13:30', shift: 'A', tonnage: 166,
+      pdo: { tapTempC: 1683, tapWt: 165.8, blowMin: 19.8, o2Nm3: 9480, turndownC: 0.038, Mn: 1.18, Si: 0.26, S: 0.003, P: 0.012, reblows: 0, slabs: 6, lanceWear: 'Tip erosion 62%' } },
+    { no: 'H2599', grade: 'IS 2062 E250', ladle: 'L-06', bfTap: 'BF2-T4518', bof: 'BOF2', ccm: 'CCM1', tapAt: '14:16', shift: 'B', tonnage: 165,
+      pdo: { tapTempC: 1666, tapWt: 164.9, blowMin: 17.4, o2Nm3: 8580, turndownC: 0.054, Mn: 1.05, Si: 0.20, S: 0.010, P: 0.020, reblows: 0, slabs: 6, lanceWear: 'OK' } },
+    { no: 'H2600', grade: 'SAILMA 350', ladle: 'L-05', bfTap: 'BF3-T7804', bof: 'BOF3', ccm: 'CCM2', tapAt: '15:02', shift: 'B', tonnage: 162,
+      pdo: { tapTempC: 1671, tapWt: 160.3, blowMin: 18.3, o2Nm3: 8790, turndownC: 0.068, Mn: 1.09, Si: 0.31, S: 0.015, P: 0.026, reblows: 0, slabs: 6, lanceWear: 'OK',
+             flag: 'Tap weight 160.3 MT against a 162 MT aim — 1.7 MT short; skull build-up on the ladle lip flagged to LP bay.' } }
+  ],
+
+  /* What BOF-L2 has streamed back for the heat still on the furnace (partial PDO). */
+  currentPdo: { tapTempC: null, tapWt: null, blowMin: 11.0, o2Nm3: 5240, turndownC: null, reblows: 0, note: 'Blow in progress — turndown sample not yet taken; tap temperature and weight return at tap.' },
+
+  /* ---- Slab -> coil roll-down for the heats on the floor.
+     One row per slab cast; a slab that has not reached the mill carries where it is
+     instead of a coil. Coil width is the finished product width, not the slab width. ---- */
+  slabCoils: {
+    'ISWCC1H2601S001': { state: 'ROLLED',   coil: 'ISWHSM2C2601001', ref: 'C2601', wt: 25.9, gauge: 2.50, width: 1250, coiler: 'Down Coiler 2', at: '18:58', order: 'SO-2026-04471/10', note: 'Hot charged \u2014 no reheat soak' },
+    'ISWCC1H2601S002': { state: 'ROLLED',   coil: 'ISWHSM2C2601002', ref: 'C2602', wt: 24.3, gauge: 3.00, width: 1250, coiler: 'Down Coiler 1', at: '19:26', order: 'SO-2026-04483/10', note: '' },
+    'ISWCC1H2601S003': { state: 'ROLLING',  coil: 'ISWHSM2C2601003', ref: 'C2606', wt: null, gauge: 2.50, width: 1250, coiler: 'Down Coiler 2', at: '\u2014', order: 'SO-2026-04471/10', note: 'In the finishing mill \u2014 coil weight returns at down-coiling' },
+    'ISWCC1H2601S004': { state: 'AWAITING', where: 'SYMS slab yard \u00b7 bay 4', order: 'SO-2026-04485/10', note: 'Cold \u2014 queued for RHF1 reheat' },
+    'ISWCC1H2601S005': { state: 'AWAITING', where: 'SYMS slab yard \u00b7 bay 4', order: '\u2014', note: 'Cold \u2014 not yet allocated to an order line' },
+    'ISWCC1H2601S006': { state: 'HOLD',     where: 'SYMS slab yard \u00b7 inspection bay', order: '\u2014', hold: 'Longitudinal surface crack found at slab inspection \u2014 scarfing decision pending', note: '' }
   },
 
   /* ---- SMS-2 route + heat genealogy (Torpedo -> ... -> CCM -> slabs) ---- */
@@ -81,8 +352,8 @@ window.MES_DATA = {
 
   /* ---- Slabs produced from the heat (14–20 char alphanumeric IDs) ---- */
   slabs: [
-    { id: 'ISWCC1H2601S001', heat: 'H2601', wt: 26.4, strand: 'CCM1', grade: 'IS 2062 E250', size: '210 × 1250 × 9200 mm', status: 'Produced', hotCharge: true },
-    { id: 'ISWCC1H2601S002', heat: 'H2601', wt: 24.8, strand: 'CCM1', grade: 'IS 2062 E250', size: '210 × 1250 × 8650 mm', status: 'Produced', hotCharge: false }
+    { id: 'ISWCC1H2601S001', heat: 'H2601', wt: 26.4, strand: 'CCM1', grade: 'IS 2062 E250', size: '210 × 1750 × 9200 mm', status: 'Produced', hotCharge: true },
+    { id: 'ISWCC1H2601S002', heat: 'H2601', wt: 24.8, strand: 'CCM1', grade: 'IS 2062 E250', size: '210 × 1750 × 8650 mm', status: 'Produced', hotCharge: false }
   ],
 
   /* ---- HSM-2 route + coil ---- */
@@ -95,11 +366,11 @@ window.MES_DATA = {
 
   /* ---- HSM-2 slab inventory (arrived from CCM / SYMS yard) ---- */
   hsmInv: [
-    { id: 'ISWCC1H2601S001', heat: 'H2601', grade: 'IS 2062 E250', thk: 210, width: 1250, len: 9200, wt: 26.4, charge: 'Hot',  surf: 842, arrived: '18:47', gauge: 2.50, coilRef: 'C2601' },
-    { id: 'ISWCC1H2601S002', heat: 'H2601', grade: 'IS 2062 E250', thk: 210, width: 1250, len: 8650, wt: 24.8, charge: 'Cold', surf: 41,  arrived: '18:52', gauge: 3.00, coilRef: 'C2602' },
-    { id: 'ISWCC2H2603S001', heat: 'H2603', grade: 'IS 2062 E350', thk: 210, width: 1250, len: 9000, wt: 25.9, charge: 'Cold', surf: 38,  arrived: '18:30', gauge: 4.00, coilRef: 'C2603' },
-    { id: 'ISWCC2H2602S001', heat: 'H2602', grade: 'SAILMA 350',   thk: 210, width: 1250, len: 8900, wt: 25.4, charge: 'Cold', surf: 36,  arrived: '18:20', gauge: 5.00, coilRef: 'C2604' },
-    { id: 'ISWCC1H2607S001', heat: 'H2607', grade: 'API 5L X60',   thk: 210, width: 1250, len: 9200, wt: 26.6, charge: 'Cold', surf: 35,  arrived: '18:12', gauge: 6.00, coilRef: 'C2605' }
+    { id: 'ISWCC1H2601S001', heat: 'H2601', grade: 'IS 2062 E250', thk: 210, width: 1750, len: 9200, wt: 26.4, charge: 'Hot',  surf: 842, arrived: '18:47', gauge: 2.50, coilRef: 'C2601' },
+    { id: 'ISWCC1H2601S002', heat: 'H2601', grade: 'IS 2062 E250', thk: 210, width: 1750, len: 8650, wt: 24.8, charge: 'Cold', surf: 41,  arrived: '18:52', gauge: 3.00, coilRef: 'C2602' },
+    { id: 'ISWCC2H2603S001', heat: 'H2603', grade: 'IS 2062 E350', thk: 210, width: 1750, len: 9000, wt: 25.9, charge: 'Cold', surf: 38,  arrived: '18:30', gauge: 4.00, coilRef: 'C2603' },
+    { id: 'ISWCC2H2602S001', heat: 'H2602', grade: 'SAILMA 350',   thk: 210, width: 1750, len: 8900, wt: 25.4, charge: 'Cold', surf: 36,  arrived: '18:20', gauge: 5.00, coilRef: 'C2604' },
+    { id: 'ISWCC1H2607S001', heat: 'H2607', grade: 'API 5L X60',   thk: 210, width: 1750, len: 9200, wt: 26.6, charge: 'Cold', surf: 35,  arrived: '18:12', gauge: 6.00, coilRef: 'C2605' }
   ],
   kickbackReasons: [
     { code: 'KB-SURF',   desc: 'Surface defect (scale / scratch)',  stage: 'Finishing Mill', disp: 'Re-roll' },
@@ -136,7 +407,7 @@ window.MES_DATA = {
   schedule: {
     horizonHrs: 24, bofs: 3, ccmStrands: 2,
     durations: { BOF: 40, LHF: 35, RH: 30, CCM: 88, setup: 8, buffer: 6 },
-    slab: { thk: 210, width: 1250 },   // all grades cast to the same slab size this campaign — so caster setup triggers on grade change only
+    slab: { thk: 210, width: 1750 },   // all grades cast to the same slab size this campaign — so caster setup triggers on grade change only
     heats: [
       { no: 'H2601', grade: 'IS 2062 E250', tonnage: 165, ladle: 'L-02', bfTap: 'BF2-T4521', bof: 'BOF1', ccm: 'CCM1', start: 0,   hotCharge: true  },
       { no: 'H2603', grade: 'IS 2062 E350', tonnage: 162, ladle: 'L-05', bfTap: 'BF2-T4523', bof: 'BOF2', ccm: 'CCM2', start: 44,  hotCharge: false },
