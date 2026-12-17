@@ -1,0 +1,1 @@
+import{Ct as e}from"./card-7M7MSBwE.js";import{l as t}from"./root-C7p9IeCe.js";var n=t();function r({children:t}){return n.jsx(e.h2,{initial:{opacity:0},animate:{opacity:1},transition:{duration:.3},className:`mb-4 max-w-[60ch] text-[clamp(20px,2.2vw,26px)] font-semibold leading-tight`,children:t})}export{r as t};
