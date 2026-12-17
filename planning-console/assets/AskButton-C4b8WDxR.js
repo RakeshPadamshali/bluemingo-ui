@@ -1,0 +1,1 @@
+import{j as e,t,w as n}from"./index-BZou6GB7.js";import{l as r}from"./root-C7p9IeCe.js";var i=r();function a({q:r,label:a=`Ask copilot`}){return i.jsxs(n,{size:`sm`,variant:`ai`,onClick:()=>void t(r),children:[i.jsx(e,{size:14,"aria-hidden":`true`}),a]})}export{a as t};
