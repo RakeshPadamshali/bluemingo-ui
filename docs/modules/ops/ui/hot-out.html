@@ -347,7 +347,7 @@ window.hoRecharge = function(){ var e = cur(); if (!e) return;
   if (e.loss != null){ U.toast('Refused — the loss of ' + e.no + ' is already booked (' + n0(e.loss) + ' kg); it is booked once and never double-counted'); return; }
   if (e.st === 'CLOSED'){ U.toast(e.no + ' is closed — ' + disp(e)); return; }
   if (needQa(e)){ U.toast('Re-rolling waits for the Quality decision on this overstay' + (e.qa === 'HOLD' ? ' (on hold)' : '')); return; }
-  U.modal('Re-charge with re-weigh — ' + e.b, '<div class="mdl"><div class="hint">The billet is weighed again on re-charge; the hot-out loss = input ' + n0(e.inp) + ' kg − re-weigh, booked once on this event. The billet stays excluded from the bundle weight of its first production order.</div>'
+  U.modal('Re-charge with re-weigh — ' + e.b, '<div class="mdl"><div class="hint">The billet is weighed again on re-charge; the hot-out loss = input ' + n0(e.inp) + ' kg − re-weigh, booked once on this event. The billet stays excluded from the bundle weight of its first MO.</div>'
     + '<div class="two"><div><label for="rwS">Source</label><select id="rwS"><option>Scale WS-BRM-01</option><option>Manual entry</option></select></div><div><label for="rwW">Re-weigh (kg)</label><input type="number" id="rwW" value="' + (e.inp - 8) + '"/></div></div></div>', 'Re-charge', function(){
     if (!U.req(['rwW'])) return false; var w = +$('rwW').value;
     if (w <= 0 || w > e.inp){ $('rwW').classList.add('bad'); U.toast('Re-weigh must be above 0 and not above the input ' + n0(e.inp) + ' kg — check the scale'); return false; }
@@ -399,7 +399,7 @@ function detail(e){
   var head = '<h3>' + e.no + ' — ' + (e.type === 'INDIRECT' ? 'pieces after cutting (batch split, parent-suffix numbering, measured weights)' : e.type === 'OVERSTAY' ? 'overstay — Quality decision, then re-charge with re-weigh' : 'direct hot-out — back to charging, re-weigh on re-charge') + ' <small>' + e.b + ' · ' + e.sec + ' · input ' + n0(e.inp) + ' kg</small></h3>';
   var qaB = '<button class="btn btn-ghost btn-sm" id="hoQaB" onclick="hoQa()"><i class="fa-solid fa-flask"></i> Quality decision</button>';
   if (e.type !== 'INDIRECT'){
-    var steps = [['ok', 'Declared ' + e.at + ' at ' + e.stn + ' — ' + esc(e.why) + '; excluded from the bundle weight of its production order (input −' + n0(e.inp) + ' kg)'],
+    var steps = [['ok', 'Declared ' + e.at + ' at ' + e.stn + ' — ' + esc(e.why) + '; excluded from the bundle weight of its MO (input −' + n0(e.inp) + ' kg)'],
       [e.qa && e.qa !== 'HOLD' ? 'ok' : e.type === 'OVERSTAY' ? 'bad' : 'wn', 'Quality decision — ' + (e.qa ? e.qa + (e.qaNext ? ' → ' + e.qaNext + (e.keep ? ' (code kept)' : '') : '') : e.type === 'OVERSTAY' ? 'pending: re-rolling waits for it' : 'not required for a direct hot-out (recorded when given)')],
       [e.loss != null ? 'ok' : 'wn', 'Re-charge with re-weigh — ' + (e.rw != null ? n0(e.rw) + ' kg (' + e.src + '), loss ' + n0(e.loss) + ' kg booked once' : 'not yet')],
       [e.st === 'CLOSED' ? 'ok' : 'wn', e.st === 'CLOSED' ? 'Closed — ' + disp(e) : 'Open']];

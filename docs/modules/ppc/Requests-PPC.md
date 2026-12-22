@@ -53,6 +53,25 @@ PPC is now a separate module, built like the Quality module: its own tables `mes
 **Affects:** read speed only; no table, column, screen or behaviour.
 **Ambica:** unchanged — an index changes no behaviour.
 
+
+### PPC-R-43 — Alternate routings in the routing master
+**Date:** 2026-12-21 · **From:** §39.2 (R-PPC-236) · **Status:** DRAFT
+**Ask:** on `mes_process_routings`, three columns — `routing_kind varchar(10)` (STANDARD / ALTERNATE, default STANDARD), `base_routing_id` (Y, the routing an alternate was derived from) and `route_change_id` (Y, the PPC route change that created it); the routing service accepts a routing and its steps (`mes_operation_routings`) created by PPC with kind ALTERNATE and no routing attribute values; routing resolution at order upload skips ALTERNATE routings; the Production Routing screen lists alternates with their base and lets Master Data rename one or promote it to STANDARD.
+**Why:** a route change moves quantity to a manufacturing order on a routing whose stages match the changed list; when no routing matches, PPC creates an alternate one, which only manufacturing orders use (§39.2).
+**Affects:** the routing header (three nullable or defaulted columns), the routing service, resolution and the Production Routing list.
+**Ambica:** unchanged — no alternate routing exists unless PPC creates one; resolution of STANDARD routings is as today.
+
+### PPC-R-44 — The manufacturing order on the lot and the confirmation
+**Date:** 2026-12-21 · **From:** §39.6, §39.7 (R-PPC-240, R-PPC-241) · **Status:** DRAFT
+**Ask:**
+- `mo_id` (Y) on `mes_order_inventory`, carried by every writer of the table — confirmation, the partial-confirmation share moves, reversal (the re-created lot keeps the consumed lot's MO), dispatch correction — and a partial unique index of one active row per lot and order line;
+- `mo_id` (Y) on `mes_production_confirmation`, the MO in force when the lot was confirmed;
+- the confirmation screen shows the lot's MO, filled from its link, and offers the order line's open MOs whose routing has the operation being confirmed as the lot's next stage; a different choice needs a reason and is posted to PPC as a move;
+- the next operation of a lot with an MO comes from the MO's routing (`mes_manufacturing_order.routing_id`) instead of the order line's routing; a lot without an MO keeps today's rule;
+- a child lot confirmed from a parent carries the parent's MO.
+**Why:** an order line may run on several routings, one manufacturing order each (§39.1); the lot's link and the confirmation must say which one the material follows, and the next operation must come from that routing.
+**Affects:** two nullable columns and one index; the confirmation screen; the next-operation rule; the writers of `mes_order_inventory`. The Quality module's deallocate function carries the column too (raised with the Quality module).
+**Ambica:** unchanged — with no manufacturing orders the columns stay empty and every rule behaves as today.
 ---
 
 ## Backlog — product clean-up (noted 22-Oct-2026, not yet a request)
@@ -86,6 +105,7 @@ Every request below was withdrawn on 22-Oct-2026 when PPC became a separate modu
 
 ### PPC-R-02 — MES production orders split from the SAP order
 **Withdrawn 22-Oct-2026** — moved into the PPC module: `mes_production_order`; the queue link is `mes_ppc_queue_link.production_order_id` (§4.6), no column on `mes_schedule_materials`.
+*Amended 22-Dec-2026 — `mes_production_order` itself is withdrawn (data model section 40): the manufacturing order is the MES production order of BRM-011, its stage plan is kept on the stage balance and the queue link names the MO (`mo_id`).*
 **Date:** 2026-09-15 · **From:** §2.2 · **Status:** DRAFT
 **Ask:** new `mes_production_order`; `mes_schedule_materials.production_order_id`; the sum of a line's active production orders ≤ `release_qty`; the Confirmation queue keeps reading schedules.
 **Why:** BRM-011 — partial release and separate MES production orders per unit.
