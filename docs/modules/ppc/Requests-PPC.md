@@ -62,15 +62,16 @@ PPC is now a separate module, built like the Quality module: its own tables `mes
 **Ambica:** unchanged — no alternate routing exists unless PPC creates one; resolution of STANDARD routings is as today.
 
 ### PPC-R-44 — The manufacturing order on the lot and the confirmation
-**Date:** 2026-12-21 · **From:** §39.6, §39.7 (R-PPC-240, R-PPC-241) · **Status:** DRAFT
+**Date:** 2026-12-21, amended 2026-12-25 · **From:** §39.6, §39.7, §41 (R-PPC-240, R-PPC-241, R-PPC-247, R-PPC-248) · **Status:** DRAFT
 **Ask:**
 - `mo_id` (Y) on `mes_order_inventory`, carried by every writer of the table — confirmation, the partial-confirmation share moves, reversal (the re-created lot keeps the consumed lot's MO), dispatch correction — and a partial unique index of one active row per lot and order line;
+- `mo_id` (Y) on `mes_inventory`, the MO the lot follows — always the MO of one of its active order links (the oldest, for a lot on several lines) — carried by every writer of lots: confirmation, the partial-confirmation share moves, reversal, split and cut (the child keeps its parent's), merge (the MO chosen) and dispatch correction; with an index on (`mo_id`) for active lots (added 2026-12-25, §41);
 - `mo_id` (Y) on `mes_production_confirmation`, the MO in force when the lot was confirmed;
 - the confirmation screen shows the lot's MO, filled from its link, and offers the order line's open MOs whose routing has the operation being confirmed as the lot's next stage; a different choice needs a reason and is posted to PPC as a move;
-- the next operation of a lot with an MO comes from the MO's routing (`mes_manufacturing_order.routing_id`) instead of the order line's routing; a lot without an MO keeps today's rule;
+- the next operation of a lot with an MO comes from the routing of the MO on the lot (`mes_inventory.mo_id` → `mes_manufacturing_order.routing_id`) instead of the order line's routing; a lot without an MO keeps today's rule;
 - a child lot confirmed from a parent carries the parent's MO.
-**Why:** an order line may run on several routings, one manufacturing order each (§39.1); the lot's link and the confirmation must say which one the material follows, and the next operation must come from that routing.
-**Affects:** two nullable columns and one index; the confirmation screen; the next-operation rule; the writers of `mes_order_inventory`. The Quality module's deallocate function carries the column too (raised with the Quality module).
+**Why:** an order line may run on several routings, one manufacturing order each (§39.1); the lot's link and the confirmation must say which one the material follows, and the next operation must come from that routing. A lot can serve several order lines while it follows one route, so the lot itself names the MO it follows, and PPC keeps all of a lot's links on that MO's routing (§41).
+**Affects:** three nullable columns and two indexes; the confirmation screen; the next-operation rule; the writers of `mes_order_inventory` and of `mes_inventory`. The Quality module's deallocate function carries the column too and keeps the lot's MO in step when it ends a link (raised with the Quality module).
 **Ambica:** unchanged — with no manufacturing orders the columns stay empty and every rule behaves as today.
 ---
 
