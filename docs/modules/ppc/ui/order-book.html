@@ -269,7 +269,7 @@ function passFilters(l){
   return true;
 }
 function otifB(o){ return o === 'ON TRACK' || o === 'DELIVERED' ? B(o, 'b-done') : o === 'AT RISK' ? B(o, 'b-pend') : o === 'LATE' ? B(o, 'b-hold') : '—'; }
-function flagB(f){ var c = /HOLD|INACTIVE|LOCKED|REJECTED|CLOSED$/.test(f) ? 'b-hold' : /PENDING|AWAITING|CLOSURE|NOT APPLIED|TRIAL|DEVELOPMENT|CAPA|DECREASE/.test(f) ? 'b-pend' : /APPROVED|LINKED|SHORT-CLOSED/.test(f) ? 'b-done' : 'b-info'; return B(f, c); }
+function flagB(f){ var c = /HOLD|INACTIVE|LOCKED|REJECTED|CLOSED$|CONFLICT/.test(f) ? 'b-hold' : /PENDING|AWAITING|CLOSURE|NOT APPLIED|TRIAL|DEVELOPMENT|CAPA|DECREASE/.test(f) ? 'b-pend' : /APPROVED|LINKED|SHORT-CLOSED/.test(f) ? 'b-done' : 'b-info'; return B(f, c); }
 function num(n){ return n === '—' ? '—' : U.n0(n); }
 function renderGrid(){
   var rows = LINES.filter(function(l){ return inTab(l) && passFilters(l); });
@@ -590,6 +590,25 @@ function genMo(l){ var rtg = resRtg(l); if (!rtg || !ROUT[rtg] || !(l.rel > 0)) 
   m.plan.forEach(function(r, i){ var b = i === 0 ? l.btc : (i === n - 1 && n > 2) ? l.btp : l.btr, pr = Math.max(0, Math.min(l.rel, l.rel - b)); r.ch = pr; r.pr = pr; });
   m.st = isClosedL(l) ? 'CLOSED' : m.plan.some(function(r){ return r.ch > 0; }) ? 'IN_PROGRESS' : 'OPEN'; return m; }
 LINES.forEach(function(l){ var d = MOL[l.id]; if (d && d.mos) return; var g = genMo(l); if (!g) return; if (!d) d = MOL[l.id] = {}; d.mos = [g]; });
+/* ---- 25-Dec-2026 — the MO the lot follows (data model section 41, BR-MRT-23): each lot carries the MO it follows — for a lot on several order lines,
+   the MO of its oldest link — and all of its links name MOs on one routing. Two sample links on lots of the SO-91702 lines: a share on another line
+   is part of the lot's weight (the quantity allocated to that line) and is not counted again in that line's figures. */
+(function(){ function lt(id, no){ var d = MOL[id]; return d && d.lots ? d.lots.filter(function(x){ return x.lot === no; })[0] : null; }
+  var a = lt('SO-91702/10', 'B041112'), b = lt('SO-91702/30', 'B041134');
+  if (a) a.links = [{line: 'SO-91702/30', mo: 'SO-91702-30-1-1', t: 12, at: '2026-10-21 16:05', by: 'Batch Allocation · PPC · S. Iyer'}];
+  if (b) b.links = [{line: 'SO-91702/10', mo: 'SO-91702-10-1-1', t: 6, at: '2026-10-22 10:20', by: 'the Allocation application — automatic run'}]; })();
+function rtgOf(id, no){ var l2 = line(id), m = l2 ? moBy(l2, no) : null; return m ? m.rtg : null; }
+function ownT(x){ return x.t - sumT(x.links || []); }
+function lnkOk(home, x, k){ return rtgOf(k.line, k.mo) === rtgOf(home, x.mo); }
+function sharedIn(l){ var out = []; Object.keys(MOL).forEach(function(id){ var d = MOL[id]; if (id === l.id || !d || !d.lots) return;
+  d.lots.forEach(function(x){ (x.links || []).forEach(function(k){ if (k.line === l.id) out.push({home: id, x: x, k: k}); }); (x.kids || []).forEach(function(k){ if (k.line === l.id) out.push({home: id, x: x, k: k, kid: true}); }); }); }); return out; }
+function lotConf(l){ var out = [];
+  ((mdOf(l) || {}).lots || []).forEach(function(x){ (x.links || []).forEach(function(k){ if (!lnkOk(l.id, x, k)) out.push({home: l.id, x: x, k: k}); }); });
+  sharedIn(l).forEach(function(s){ if (!s.kid && !lnkOk(s.home, s.x, s.k)) out.push(s); }); return out; }
+function confFlags(){ LINES.forEach(function(l){ if (mdOf(l)) setFlag(l, 'ROUTING CONFLICT', lotConf(l).length > 0); }); }
+function kidNextOf(hl, x, tl, no){ var hm = moBy(hl, x.mo), hs = hm && ROUT[hm.rtg] ? ROUT[hm.rtg].stages : [], m = moBy(tl, no), st = m && ROUT[m.rtg] ? ROUT[m.rtg].stages : [], d = hs[sIdx(hs, x.done)], i = d ? iU(st, d.unit, d.pas) : -1;
+  return i >= 0 && st[i + 1] ? st[i + 1].unit + ' — from ' + m.rtg : '—'; }
+confFlags();
 function started(l, m){ var xs = lotsOf(l); if (xs) return sumT(xs.filter(function(x){ return x.mo === m.no; })); return m.plan.length ? m.plan[0].ch : 0; }
 function dueOn(l, m){ return m ? sumT(((mdOf(l) || {}).due || []).filter(function(x){ return x.mo === m.no; })) : 0; }
 function rowOf(m, u, pas){ for (var i = 0; i < m.plan.length; i++) if (m.plan[i].u === u && m.plan[i].pas === pas) return m.plan[i]; return null; }
@@ -706,6 +725,10 @@ function rcCompute(l, sp, selfNo){
     else if (x.ch) res.staying.push({x: x, why: 'charged at ' + stU(fst, x.nx) + ' — already charged at its next operation, consumed there'});
     else if (di < p) res.moving.push(x);
     else res.staying.push({x: x, why: 'at or past ' + sLab(at)}); });
+  var shr = (RD && RD.shr) || sp.shr || {}; res.shared = [];
+  res.moving.slice().forEach(function(x){ if (!(x.links || []).length) return; var how = shr[x.lot] || '', e = {x: x, how: how}; res.shared.push(e);
+    if (how){ var px = Object.create(x); px.t = ownT(x); e.px = px; res.moving[res.moving.indexOf(x)] = px; }
+    if (!how){ res.moving.splice(res.moving.indexOf(x), 1); res.staying.push({x: x, why: 'on other order lines too (' + x.links.map(function(k){ return k.line; }).join(', ') + ') — left out: split it first or move it whole on every line (BR-MRT-23)'}); } });
   res.due = m.due;
   if (sp.scope === 'QUANTITY' && res.staying.length) res.err.push(lotRange(res.staying.map(function(y){ return y.x; })) + ' cannot move — ' + res.staying[0].why);
   if (!res.moving.length && !res.due.length && !res.err.length) res.err.push('no material in scope can take this change — all of it is at or past ' + sLab(at) + ', charged at its next operation or under rework');
@@ -714,6 +737,7 @@ function rcCompute(l, sp, selfNo){
   res.tgt = cands.length ? {k: cands[0], isNew: false} : {k: 'RTG-' + (RS.rtgNo + 1), isNew: true, base: dm.rtg, desc: descOf(dm.rtg, sp.ch, fst)};
   var tst = res.tgt.isNew ? st.filter(function(s){ return !s.removed; }) : ROUT[res.tgt.k].stages, tm = res.tgt.isNew ? null : actMos(l).filter(function(x){ return x.rtg === res.tgt.k; })[0] || null;
   res.tst = tst; res.tmo = tm ? {m: tm, no: tm.no, isNew: false} : {m: null, no: moNo(l, mosOf(l).length + 1), isNew: true};
+  res.shared.forEach(function(e){ e.tg = e.x.links.map(function(k){ var tl = line(k.line), m2 = res.tgt.isNew ? null : actMos(tl).filter(function(y){ return y.rtg === res.tgt.k; })[0] || null; return {k: k, m: m2, no: m2 ? m2.no : moNo(tl, mosOf(tl).length + 1), isNew: !m2}; }); });
   var movT = sumT(res.moving), dueT = sumT(res.due); res.q = movT + dueT;
   res.moving.forEach(function(x){ x._k = iOn(tst, fst, x.done); x._on = fst[sIdx(fst, x.nx)] || null; x._nn = nextAfter(tst, x._k); });
   dm.plan.forEach(function(r){ if (r.drop) return; var k = iU(fst, r.u, r.pas), low = dueT;
@@ -769,6 +793,11 @@ function pvHtml(res, l, sp){ var e = res.err.concat(res.block), h = '<div class=
   var sy = grp(res.staying, function(y){ return y.why; });
   lh += '<div class="rt38h">Lots that stay on ' + dm.no + '</div>' + (sy.length ? '<ul>' + sy.map(function(g){ var xs = g.xs.map(function(y){ return y.x; });
       return '<li><b>' + lotRange(xs) + '</b> — ' + xs.length + ' lot' + (xs.length > 1 ? 's' : '') + ', ' + num(sumT(xs)) + ' t · ' + U.esc(g.k) + '</li>'; }).join('') + '</ul>' : '<div class="pvempty">No lot.</div>');
+  if (res.shared && res.shared.length) lh += '<div class="rt38h">Lots on other order lines too — one routing per lot (BR-MRT-23)</div><ul id="rcShared">' + res.shared.map(function(e){ var x = e.x, kt = sumT(x.links), ls = x.links.map(function(k){ return k.line; }).join(', ');
+      return '<li><b>' + x.lot + '</b> — a ' + num(x.t) + ' t lot: ' + num(ownT(x)) + ' t for this line; ' + x.links.map(function(k){ return num(k.t) + ' t on ' + k.line + ' (' + k.mo + ')'; }).join(', ') + '<br><select class="rcshr" data-lot="' + x.lot + '" onchange="obRcShr(this)">' +
+        '<option value=""' + (e.how ? '' : ' selected') + '>Leave it out — it stays on ' + dm.no + '</option>' +
+        '<option value="SPLIT"' + (e.how === 'SPLIT' ? ' selected' : '') + '>Split first — the batch split leaves ' + num(kt) + ' t on ' + ls + ' as a new lot; ' + num(ownT(x)) + ' t moves</option>' +
+        '<option value="WHOLE"' + (e.how === 'WHOLE' ? ' selected' : '') + '>Move whole on every line — ' + (e.tg || []).map(function(g){ return g.k.line + ' to ' + g.no + (g.isNew ? ' (new MO)' : ' (raised)'); }).join(', ') + '</option></select></li>'; }).join('') + '</ul>';
   if (res.other) lh += '<div class="mut" style="font-size:12px">' + dm.no + '\'s other ' + res.other + ' lot' + (res.other > 1 ? 's are' : ' is') + ' not in the scope and stay' + (res.other > 1 ? '' : 's') + ' on it.</div>';
   var plH = res.plan.length ? '<table class="g"><thead><tr><th>Stage</th><th>Pass</th><th class="num">Planned now → after t</th><th class="num">Charged t</th><th>Note</th></tr></thead><tbody>' + grp(res.plan, function(x){ return x.mo; }).map(function(g){
       var dn = g.k === dm.no, hd = dn ? num(res.dq.before) + ' → ' + num(Math.max(0, res.dq.after)) + ' t' : res.tmo.isNew ? 'new MO · ' + num(res.q) + ' t' : num(res.tmo.m.qty) + ' → ' + num(res.tmo.m.qty + res.q) + ' t';
@@ -802,12 +831,18 @@ function moBox(l, m){ var R = ROUT[m.rtg], st = R ? R.stages : [], SBS = {DONE: 
     (w.length ? '<div class="rt38h">Rework orders — outside the MO\'s quantity and stage plan</div><table class="g"><thead><tr><th>Rework order</th><th>Lot</th><th>Unit</th><th class="num">t</th><th>From</th><th>Created</th><th>State</th></tr></thead><tbody>' + w.map(function(x){
       return '<tr><td><b>' + x.no + '</b></td><td>' + x.lot + '</td><td>' + x.u + '</td><td class="num">' + num(x.t) + '</td><td class="rt38small">' + U.esc(x.src) + '</td><td class="rt38small">' + x.at + '</td><td>' + B(x.st, SBMO[x.st] || 'b-draft') + '</td></tr>'; }).join('') + '</tbody></table>' : '') +
     (pl.length ? '<div class="rt38h">Plans holding it</div><ul class="timeline" style="margin:0">' + pl.map(function(t){ return '<li>' + U.esc(t) + '</li>'; }).join('') + '</ul>' : '') + '</div>'; }
+function lnkTxt(home, x, k){ var ok = lnkOk(home, x, k), r = rtgOf(k.line, k.mo);
+  return '<b>' + k.line + '</b> · ' + num(k.t) + ' t of the lot\'s ' + num(x.t) + ' t, on ' + k.mo + ' (' + (r || '—') + ') ' + (ok ? B('SAME ROUTING', 'b-done') : B('ROUTING CONFLICT', 'b-hold') + ' <span class="lk" onclick="obConf(\'' + home + '\',\'' + x.lot + '\',\'' + k.line + '\')">Resolve</span>') + '<br>' + U.esc(k.by) + ' · ' + k.at; }
 function lotsTable(l){ var d = mdOf(l);
-  var rows = grp(d.lots, function(x){ return [x.mo, x.st, x.nx, x.ch ? 1 : 0, x.rw ? 1 : 0].join('|'); }).map(function(g){ var x = g.xs[0], m = moBy(l, x.mo);
-    return '<tr><td><b>' + lotRange(g.xs) + '</b> <span class="mut">(' + g.xs.length + ')</span></td><td class="num">' + num(sumT(g.xs)) + '</td><td>' + x.mo + '</td><td>' + (m ? m.rtg : '—') + '</td><td class="rt38small">' + U.esc(x.st) + '</td><td>' + lotNext(l, x) + '</td></tr>'; });
+  var rows = grp(d.lots, function(x){ return [x.mo, x.st, x.nx, x.ch ? 1 : 0, x.rw ? 1 : 0, (x.links || []).map(function(k){ return k.line + k.mo + k.t; }).join(','), (x.kids || []).length].join('|'); }).map(function(g){ var x = g.xs[0], m = moBy(l, x.mo), lk = x.links || [], kd = x.kids || [];
+    return '<tr' + (lk.some(function(k){ return !lnkOk(l.id, x, k); }) ? ' class="rt38ch"' : '') + '><td><b>' + lotRange(g.xs) + '</b> <span class="mut">(' + g.xs.length + ')</span></td><td class="num">' + num(sumT(g.xs)) + '</td><td>' + x.mo + '</td><td>' + (m ? m.rtg : '—') + '</td><td class="rt38small">' + U.esc(x.st) + '</td><td>' + lotNext(l, x) + '</td><td class="rt38small">' +
+      (lk.length ? 'also on ' + lk.map(function(k){ return lnkTxt(l.id, x, k); }).join('<br>') + '<br><span class="mut">' + num(ownT(x)) + ' t for this line · the lot follows ' + x.mo + ', its oldest link</span>' : kd.length ? 'split: ' + kd.map(function(k){ return k.lot + ' · ' + num(k.t) + ' t stays on ' + k.line + ' (' + k.mo + ')'; }).join('; ') : '<span class="mut">this line only</span>') + '</td></tr>'; });
   (d.due || []).forEach(function(x){ var m = moBy(l, x.mo), f = m ? m.plan[0] : null;
-    rows.push('<tr><td class="rt38small">' + U.esc(x.heats) + '</td><td class="num">' + num(x.t) + '</td><td>' + x.mo + '</td><td>' + (m ? m.rtg : '—') + '</td><td class="rt38small">not yet cast — born on ' + x.mo + '</td><td>' + (f ? f.u : '—') + '</td></tr>'); });
-  return '<table class="g"><thead><tr><th>Lots</th><th class="num">t</th><th>MO</th><th>Routing</th><th>Where now</th><th>Next</th></tr></thead><tbody>' + rows.join('') + '</tbody></table>'; }
+    rows.push('<tr><td class="rt38small">' + U.esc(x.heats) + '</td><td class="num">' + num(x.t) + '</td><td>' + x.mo + '</td><td>' + (m ? m.rtg : '—') + '</td><td class="rt38small">not yet cast — born on ' + x.mo + '</td><td>' + (f ? f.u : '—') + '</td><td class="rt38small"><span class="mut">—</span></td></tr>'); });
+  sharedIn(l).forEach(function(s){ var x = s.x, k = s.k, r = rtgOf(l.id, k.mo), ok = s.kid || lnkOk(s.home, x, k);
+    rows.push('<tr' + (ok ? '' : ' class="rt38ch"') + '><td><b>' + (s.kid ? k.lot : x.lot) + '</b> <span class="mut">' + (s.kid ? 'split from ' + x.lot : 'shared') + '</span></td><td class="num">' + num(k.t) + '</td><td>' + (s.kid ? k.mo : x.mo + '<br><span class="rt38small">the MO the lot follows — its oldest link, on ' + s.home + '</span>') + '</td><td>' + (s.kid ? (r || '—') : (rtgOf(s.home, x.mo) || '—')) + '</td><td class="rt38small">' + U.esc(s.kid ? k.st : x.st) + '</td><td>' + (s.kid ? (k.next || '—') : lotNext(line(s.home), x)) + '</td><td class="rt38small">' +
+      (s.kid ? 'split off by the batch split · ' + U.esc(k.how || '') : 'this line\'s share on <b>' + k.mo + '</b> (' + (r || '—') + ') ' + (ok ? B('SAME ROUTING', 'b-done') : B('ROUTING CONFLICT', 'b-hold') + ' <span class="lk" onclick="obConf(\'' + s.home + '\',\'' + x.lot + '\',\'' + l.id + '\')">Resolve</span>') + '<br>' + U.esc(k.by) + ' · ' + k.at + ' — ' + x.lot + ' (' + num(x.t) + ' t) keeps ' + num(ownT(x)) + ' t on ' + s.home) + '</td></tr>'); });
+  return '<table class="g"><thead><tr><th>Lots</th><th class="num">t</th><th>MO</th><th>Routing</th><th>Where now</th><th>Next</th><th>Order links</th></tr></thead><tbody>' + rows.join('') + '</tbody></table>'; }
 function movesTable(l){ var xs = (mdOf(l) || {}).moves || [], SRC = {PLAN: 'b-draft', USAGE_DECISION: 'b-info', PLANNER: 'b-pend', ROUTE_CHANGE: 'b-pend'};
   if (!xs.length) return '<div class="pvempty">None.</div>';
   return '<table class="g movt"><thead><tr><th>Lots</th><th class="num">t</th><th>From MO</th><th>To MO</th><th>Stood at</th><th>Source</th><th>Reference</th><th>Reason</th><th>When · by</th></tr></thead><tbody>' + xs.map(function(x){
@@ -830,16 +865,17 @@ function blockMo(l){ var d = mdOf(l), mos = mosOf(l), scr = SCRS.filter(function
     h += '<div class="rt38chips"><span class="mut">Process Path</span> ' + B(d.pp || '—', d.ppBad ? 'b-hold' : d.pp ? 'b-clr' : 'b-draft') + ' <span class="mut">' + (d.pp ? 'read from the order' : 'none on the order') +
       (rtg && ROUT[rtg] ? ' · routing <b>' + rtg + '</b> (' + U.esc(ROUT[rtg].desc) + ') — ' + U.esc(d.rby || 'resolved by size and grade') : d.ppBad ? ' — no routing carries it' : '') + '</span>' +
       (mos.length ? '<span class="mut" style="margin-left:10px">MOs</span> ' + mos.map(function(m){ var R = ROUT[m.rtg]; return B(m.no + ' · ' + m.rtg + (R && R.kind === 'ALTERNATE' ? ' · alternate of ' + R.base : ''), actMo(m) ? 'b-info' : 'b-draft'); }).join(' ') : '') +
-      (mos.some(function(m){ return m.frm === 'ROUTE_CHANGE'; }) ? ' ' + B('ROUTE CHANGED IN MES', 'b-pend') : '') +
+      (mos.some(function(m){ return m.frm === 'ROUTE_CHANGE'; }) ? ' ' + B('ROUTE CHANGED IN MES', 'b-pend') : '') + (lotConf(l).length ? ' ' + B('ROUTING CONFLICT', 'b-hold') : '') +
       openRcs(l).map(function(c){ return ' ' + B('ROUTE CHANGE REQUESTED · ' + c.no + ' · ' + c.mo, 'b-pend'); }).join('') + (os ? ' ' + B('SHORT-CLOSE REQUESTED · ' + os.no, 'b-pend') : '') + '</div>';
     if (d.ppBad) h += '<div class="banner" style="background:#ffebee;border-color:#ef9a9a;color:#b71c1c"><i class="fa-solid fa-ban"></i> <b>ROUTE NOT MAPPED — release blocked.</b> No routing carries Process Path <b>' + d.pp + '</b>, read from the order. The route is not resolved on a fallback, so the release quantity cannot be set and no manufacturing order is made; PPC and the master-data owner are told (PPC_ROUTE_UNMAPPED). The line resolves once a routing carries the value (BR-MRT-15). <span class="lk" onclick="obPpFix()">Sample: the routing master adds ' + d.pp + ' to routing RTG-131</span></div>';
+    var cf = lotConf(l); if (cf.length) h += '<div class="note" style="border-left:4px solid #c62828" id="obConfNote"><i class="fa-solid fa-triangle-exclamation"></i> <b>ROUTING CONFLICT · ' + cf.length + ' lot' + (cf.length > 1 ? 's' : '') + '</b> — a lot follows one routing, so all of its order links name MOs on that routing (BR-MRT-23). ' + cf.map(function(c){ return '<b>' + c.x.lot + '</b> follows ' + c.x.mo + ' on ' + rtgOf(c.home, c.x.mo) + ' (' + c.home + '); its ' + num(c.k.t) + ' t on ' + c.k.line + ' names ' + c.k.mo + ' on ' + rtgOf(c.k.line, c.k.mo) + ' — written by ' + U.esc(c.k.by) + ', ' + c.k.at + '. <span class="lk" onclick="obConf(\'' + c.home + '\',\'' + c.x.lot + '\',\'' + c.k.line + '\')">Resolve</span>'; }).join('; ') + '</div>';
     if (l.decPlace > 0) h += '<div class="note" style="border-left:4px solid #ef6c00"><i class="fa-solid fa-scale-balanced"></i> <b>DECREASE TO PLACE · ' + num(l.decPlace) + ' t</b> — the release fell below what the line\'s manufacturing orders hold. <span class="lk" onclick="obPlaceDec()">Place decrease</span>: pick the MOs that give it up, each never below what it has started (OBK-F50).</div>';
     if (mos.length){
       h += '<div style="overflow-x:auto"><b>Manufacturing orders</b> <span class="mut" style="font-size:11.5px">one per routing — the release makes the first on the resolved routing; a route change raises the line\'s MO on the matched routing or makes a new one · together they hold the release quantity, ' + num(l.rel) + ' t</span>' + moTable(l) + '</div>';
       h += '<div style="margin-top:8px"><b>Stage plan</b> <span class="mut" style="font-size:11.5px">per MO, stage and pass — planned at release → now, never below what the stage has charged; NOT STARTED, IN PROGRESS and DONE follow from the figures · balance = planned − produced − purchased − moved in + rejected + diverted out − upstream WIP covering</span><div class="moplans">' + mos.map(function(m){ return moBox(l, m); }).join('') + '</div></div>';
     } else h += '<div class="pvempty">No manufacturing order yet — the release makes one on the resolved routing.</div>';
     if (d.lots){ var lr = RCS.filter(function(c){ return c.line === l.id; }).sort(function(a, b){ return a.at < b.at ? 1 : -1; });
-      h += '<div style="margin-top:8px;overflow-x:auto"><b>Lots — by state and manufacturing order</b>' + lotsTable(l) + '</div>' +
+      h += '<div style="margin-top:8px;overflow-x:auto"><b>Lots — by state and manufacturing order</b> <span class="mut" style="font-size:11.5px">each lot carries the MO it follows — for a lot on several order lines, the MO of its oldest link — and its next operation comes from that MO\'s routing; all of its links name MOs on that routing (BR-MRT-23)</span>' + lotsTable(l) + '</div>' +
         '<div style="margin-top:8px;overflow-x:auto"><b>Lot moves between manufacturing orders</b> <span class="mut" style="font-size:11.5px">linked at cast by the plan, moved by usage decision, by PPC or by a route change — a moved lot keeps what it has done on the MO it left</span>' + movesTable(l) + '</div>' +
         '<div style="margin-top:8px;overflow-x:auto"><b>Route changes</b>' + (lr.length ? rcTable(lr, false) : '<div class="pvempty">None.</div>') + '</div>'; }
   } else if (os) h += '<div class="rt38chips">' + B('SHORT-CLOSE REQUESTED · ' + os.no, 'b-pend') + '</div>';
@@ -974,7 +1010,7 @@ function scopeUi(){ var l = RD.l, sc = $('rcScope').value, m = curMo(), ro = RD.
   if ($('rcLots').getAttribute('data-k') !== key){ $('rcLots').setAttribute('data-k', key);
     var xs = (lotsOf(l) || []).filter(function(x){ return m && x.mo === m.no; });
     $('rcLots').innerHTML = xs.length ? xs.map(function(x){ var dis = x.rw || ro || (sc === 'QUANTITY' && x.ch);
-      return '<label' + (x.rw || x.ch ? ' class="mut"' : '') + '><input type="checkbox" class="rcl" value="' + x.lot + '"' + (RD.lots0.indexOf(x.lot) >= 0 ? ' checked' : '') + (dis ? ' disabled' : '') + ' onchange="obRcLots()"/> ' + x.lot + ' · ' + num(x.t) + ' t <span class="mut">' + lotNext(l, x) + '</span></label>'; }).join('') : '<span class="mut">No lot on this MO.</span>'; }
+      return '<label' + (x.rw || x.ch ? ' class="mut"' : '') + '><input type="checkbox" class="rcl" value="' + x.lot + '"' + (RD.lots0.indexOf(x.lot) >= 0 ? ' checked' : '') + (dis ? ' disabled' : '') + ' onchange="obRcLots()"/> ' + x.lot + ' · ' + num(x.t) + ' t <span class="mut">' + lotNext(l, x) + ((x.links || []).length ? ' · on ' + x.links.map(function(k){ return k.line; }).join(', ') + ' too' : '') + '</span></label>'; }).join('') : '<span class="mut">No lot on this MO.</span>'; }
   $('rcFrom').value = m && R ? m.rtg + ' · ' + R.kind + (R.base ? ' of ' + R.base : '') + ' · ' + R.desc + ' · MO ' + num(m.qty) + ' t, ' + num(started(l, m)) + ' t started' : '—';
   document.querySelectorAll('.rco').forEach(function(e){ e.disabled = sc !== 'MO'; if (sc !== 'MO') e.checked = false; });
   document.querySelectorAll('#rcRows .rt38row').forEach(function(d){ fillRow(d, {k: d.querySelector('.rck').value, s: d.querySelector('.rcs').value, u: d.querySelector('.rcu').value, pos: d.querySelector('.rcp').value}); }); }
@@ -986,11 +1022,12 @@ window.obRcLots = function(){ scopeUi(); obRcPv(); };
 window.obRcKind = function(el){ fillRow(el.closest('.rt38row'), {k: el.value}); obRcPv(); };
 window.obRcStage = function(el){ var d = el.closest('.rt38row'); fillRow(d, {k: d.querySelector('.rck').value, s: el.value, u: d.querySelector('.rcu').value, pos: d.querySelector('.rcp').value}); obRcPv(); };
 window.obRcAddRow = function(){ addRow({k: 'ADD'}); obRcPv(); };
+window.obRcShr = function(el){ if (!RD) return; RD.shr = RD.shr || {}; RD.shr[el.getAttribute('data-lot')] = el.value; obRcPv(); };
 window.obRcPv = function(){ if (!RD || !$('rcPv')) return; var sp = RD.mode === 'open' ? RD.rc : readSpec();
   if (RD.mode !== 'open' && sp.ch.some(function(c){ return !c.s; })){ $('rcPv').innerHTML = '<div class="pvempty">Choose the manufacturing order, the scope and the change — the preview follows each choice.</div>'; return; }
   $('rcPv').innerHTML = pvHtml(rcCompute(RD.l, sp, RD.rc ? RD.rc.no : null), RD.l, sp); };
 function rcDlg(mode, l, rc, mo0){ var ro = mode === 'open';
-  RD = {mode: mode, l: l, rc: rc || null, lots0: rc ? rc.lots.slice() : []};
+  RD = {mode: mode, l: l, rc: rc || null, lots0: rc ? rc.lots.slice() : [], shr: rc && rc.shr ? clone(rc.shr) : {}};
   if (ro && rc.st !== 'REQUESTED'){ var fst = rcSt(rc);
     U.modal('Route change ' + rc.no + ' — ' + l.id + ' · ' + rc.st, '<div class="mdl rt38"><table class="g"><tbody>' +
       [['Origin', rc.origin + (rc.src ? ' — from ' + U.esc(rc.src) : '') + (rc.how ? ' · ' + U.esc(rc.how) : '')], ['Requested', rc.at + ' · ' + U.esc(rc.by)], ['Manufacturing order', rc.mo],
@@ -1032,7 +1069,7 @@ window.obRoute = function(mo){ var l = line(S.sel); if (canRoute(l)) rcDlg('chan
 window.obRouteReq = function(mo){ var l = line(S.sel); if (canRoute(l)) rcDlg('request', l, null, mo); };
 window.obRcOpen = function(no){ var c = rcBy(no); if (!c) return; var l = line(c.line); if (S.sel !== l.id){ S.sel = l.id; renderGrid(); renderDetail(); } rcDlg('open', l, c); };
 function mkRc(l, sp, org, direct){ var c = {no: 'RC-2627-' + ('000' + (++RS.rcNo)).slice(-4), line: l.id, mo: sp.mo, origin: org, src: '', scope: sp.scope, qty: sp.scope === 'QUANTITY' ? sp.qty : null, lots: (sp.lots || []).slice(), ch: clone(sp.ch), why: sp.why,
-    by: org === 'QUALITY' ? 'Quality · A. Rao' : 'PPC · S. Iyer', at: now(), st: 'REQUESTED', how: '', dby: '', dat: '', toRtg: null, rtgNew: false, toMo: null, moNew: false, note: '', eff: []};
+    by: org === 'QUALITY' ? 'Quality · A. Rao' : 'PPC · S. Iyer', at: now(), st: 'REQUESTED', how: '', dby: '', dat: '', toRtg: null, rtgNew: false, toMo: null, moNew: false, note: '', eff: [], shr: RD && RD.shr ? clone(RD.shr) : {}};
   RCS.push(c); if (!direct){ setFlag(l, 'ROUTE CHANGE REQUESTED', true); S.extra[l.id].life.push([c.at, 'ROUTE CHANGE REQUESTED', c.no, org + ' — ' + c.mo + ' · ' + scopeTxt(c) + ' · ' + c.ch.map(function(x){ return x.k; }).join(' + ')]); } return c; }
 function rcRecord(){ var l = RD.l, sp = readSpec();
   if (sp.ch.some(function(c){ return !c.s; })){ U.toast('Choose the change'); return false; }
@@ -1074,6 +1111,16 @@ function commit(l, sp, res, rc){ var d = MOL[l.id], t = now(), dm = res.dm, fst 
   grp(res.staying, function(y){ return y.why; }).forEach(function(g){ eff.push(g.xs.length + ' lot' + (g.xs.length > 1 ? 's' : '') + ' (' + num(sumT(g.xs.map(function(y){ return y.x; }))) + ' t) stay on ' + dm.no + ' — ' + g.k); });
   res.moving.forEach(function(y){ if (res.dropped.indexOf(y) >= 0){ y.st = y.st.replace(/ — on the .*$/, '') + ' — its ' + y.sched + ' day plan line dropped (' + rc.no + ')'; delete y.sched; }
     y.mo = tm.no; y.nx = y._nn ? y._nn.seq : ''; delete y._nn; delete y._on; delete y._k; });
+  (res.shared || []).forEach(function(e){ var y = e.x, px = e.px; if (!e.how) return;
+    ['mo', 'nx', 'st'].forEach(function(f){ if (Object.prototype.hasOwnProperty.call(px, f)) y[f] = px[f]; }); if (res.dropped.indexOf(px) >= 0) delete y.sched;
+    if (e.how === 'SPLIT'){ var n0 = (y.kids || []).length; y.kids = (y.kids || []).concat(y.links.map(function(k, i){ return {lot: y.lot + '-' + (n0 + i + 1), line: k.line, mo: k.mo, t: k.t, how: rc.no + ' · ' + t, st: 'split off by ' + rc.no + ' — stays on ' + k.mo, next: kidNextOf(l, {mo: dm.no, done: y.done}, line(k.line), k.mo)}; }));
+      eff.push(y.lot + ' split first by the batch split: ' + y.links.map(function(k){ return num(k.t) + ' t stays on ' + k.line + ' (' + k.mo + ') as a new lot'; }).join(', ') + '; ' + num(ownT(y)) + ' t moved'); y.t = ownT(y); delete y.links; }
+    else (e.tg || []).forEach(function(g){ var tl = line(g.k.line), m2 = g.m;
+      if (m2) m2.qty += g.k.t; else { m2 = newMo(tl, tk, g.k.t, 'ROUTE_CHANGE', rc.no, t, g.k.mo); m2.src = 'moved whole with ' + l.id; m2.st = 'IN_PROGRESS'; MOL[tl.id].mos.push(m2); }
+      MOL[tl.id].moves = MOL[tl.id].moves || []; MOL[tl.id].moves.push({lots: y.lot + ' (' + num(g.k.t) + ' t of it)', n: 1, t: g.k.t, frm: g.k.mo, to: m2.no, at: sLab(fst[sIdx(fst, y.done)]), src: 'ROUTE_CHANGE', ref: rc.no + ' — moved whole with ' + l.id, why: sp.why, when: t + ' · PPC'});
+      eff.push(y.lot + ' moved whole: ' + num(g.k.t) + ' t on ' + tl.id + ' to ' + m2.no + (g.m ? ' (raised)' : ' (new MO)') + ' on ' + tk);
+      setFlag(tl, 'ROUTE CHANGED IN MES', true); if (S.extra[tl.id]) S.extra[tl.id].life.push([t, 'ROUTE CHANGED', rc.no, num(g.k.t) + ' t of ' + y.lot + ' → ' + m2.no + ' — moved whole with ' + l.id]); g.k.mo = m2.no; }); });
+  confFlags();
   res.due.forEach(function(p){ var s = p.src; eff.push(num(p.t) + ' t not yet cast born on ' + tm.no + ' — ' + s.ci + (p.t < s.t - 0.0005 ? ', part of its share' : '') + ' now names it');
     if (p.t >= s.t - 0.0005){ s.mo = tm.no; if (res.dropUp.indexOf(p) >= 0) delete s.up; }
     else { s.t -= p.t; d.due.push({t: p.t, heats: s.ci + ' · ' + num(p.t) + ' t of the share', mo: tm.no, ci: s.ci}); } });
@@ -1089,6 +1136,22 @@ function commit(l, sp, res, rc){ var d = MOL[l.id], t = now(), dm = res.dm, fst 
   x.life.push([t, 'ROUTE CHANGED', rc.no, num(res.q) + ' t → ' + tm.no + (res.tmo.isNew ? ' (new MO)' : ' (raised)') + ' on ' + tk]);
   renderGrid(); renderDetail();
   U.toast(rc.no + ' applied — ' + num(res.q) + ' t → ' + tm.no + (res.tmo.isNew ? ' (new MO)' : ' (raised)') + ' on ' + tk + (res.tgt.isNew ? ', a new alternate routing of ' + dm.rtg : '') + '; ' + dm.no + ' ' + num(dq0) + ' → ' + num(dm.qty) + ' t — PPC_ROUTE_CHANGED to PPC, Quality and the units'); }
+window.obConf = function(home, lot, to){ var hl = line(home), x = ((mdOf(hl) || {}).lots || []).filter(function(y){ return y.lot === lot; })[0], k = x && (x.links || []).filter(function(y){ return y.line === to; })[0]; if (!x || !k) return;
+  var tl = line(to), r = rtgOf(home, x.mo), tm = actMos(tl).filter(function(m){ return m.rtg === r; })[0] || null, nx = kidNextOf(hl, x, tl, k.mo), hs = ROUT[r] ? ROUT[r].stages : [];
+  U.modal('Routing conflict — ' + lot, '<div class="mdl rt38"><div class="hint"><i class="fa-solid fa-user-shield"></i> You act as PPC. A lot follows one routing, so all of its order links name MOs on that routing (BR-MRT-23). <b>' + lot + '</b> follows <b>' + x.mo + '</b> on ' + rtgTxt(r) + ' — a ' + num(x.t) + ' t lot, ' + num(ownT(x)) + ' t of it for ' + home + '. ' + U.esc(k.by) + ' pegged ' + num(k.t) + ' t of it to <b>' + to + '</b> on ' + k.at + ', and PPC gave that link ' + k.mo + ' on ' + rtgTxt(rtgOf(to, k.mo)) + ': ' + to + ' has no open MO on ' + r + '.</div>' +
+    '<label style="font-weight:400;display:block;margin:8px 0"><input type="radio" name="cfHow" value="SPLIT" checked/> <b>Split first</b> — the batch split makes ' + lot + '-1, ' + num(k.t) + ' t, for ' + to + '; it follows ' + k.mo + ' on ' + rtgOf(to, k.mo) + ', next ' + nx + '. ' + lot + ' keeps ' + num(x.t - k.t) + ' t on ' + x.mo + '.</label>' +
+    '<label style="font-weight:400;display:block;margin:8px 0"><input type="radio" name="cfHow" value="WHOLE"/> <b>Move whole</b> — ' + to + '\'s ' + num(k.t) + ' t moves to its MO on ' + r + ': ' + (tm ? tm.no + ', raised ' + num(tm.qty) + ' → ' + num(tm.qty + k.t) + ' t' : 'a new MO ' + moNo(tl, mosOf(tl).length + 1) + ', ' + num(k.t) + ' t, parent ' + k.mo) + ' (R-PPC-236, R-PPC-237); the move is recorded on ' + to + '.</label>' +
+    '<div><label for="cfWhy">Reason</label><textarea id="cfWhy" style="min-height:40px"></textarea></div></div>', 'Resolve', function(){
+    var why = $('cfWhy').value.trim(); if (!why){ $('cfWhy').classList.add('bad'); U.toast('Give the reason'); return false; }
+    var how = (document.querySelector('input[name=cfHow]:checked') || {}).value, t = now(), msg;
+    if (how === 'SPLIT'){ x.links = x.links.filter(function(y){ return y !== k; }); if (!x.links.length) delete x.links; x.t -= k.t;
+      var kd = {lot: lot + '-' + ((x.kids || []).length + 1), line: to, mo: k.mo, t: k.t, how: U.esc(why) + ' · ' + t, st: 'split off ' + t + ' for ' + to, next: nx}; x.kids = (x.kids || []).concat([kd]);
+      msg = lot + ' split — ' + kd.lot + ' (' + num(k.t) + ' t) follows ' + k.mo + ' on ' + to + '; ' + lot + ' keeps ' + num(x.t) + ' t on ' + x.mo; }
+    else { var m2 = tm; if (m2) m2.qty += k.t; else { m2 = newMo(tl, r, k.t, 'ROUTE_CHANGE', 'routing conflict ' + lot, t, k.mo); m2.src = 'moved whole with ' + home; m2.st = 'IN_PROGRESS'; MOL[to].mos.push(m2); }
+      MOL[to].moves = MOL[to].moves || []; MOL[to].moves.push({lots: lot + ' (' + num(k.t) + ' t of it)', n: 1, t: k.t, frm: k.mo, to: m2.no, at: sLab(hs[sIdx(hs, x.done)]), src: 'PLANNER', ref: 'routing conflict — moved whole onto ' + r, why: why, when: t + ' · PPC'});
+      msg = to + '\'s ' + num(k.t) + ' t of ' + lot + ' moved to ' + m2.no + ' on ' + r + (tm ? ' (raised)' : ' (new MO)'); k.mo = m2.no; setFlag(tl, 'ROUTE CHANGED IN MES', true); }
+    [home, to].forEach(function(id){ if (S.extra[id]) S.extra[id].life.push([t, 'ROUTING CONFLICT RESOLVED', lot, msg]); });
+    confFlags(); renderGrid(); renderDetail(); U.toast(msg + ' — the lot and its links are on one routing again'); return true; }, 'wide'); };
 window.obRcReject = function(){ var c = RD && RD.rc, n = $('rcNote'); if (!c || !n) return;
   if (!n.value.trim()){ n.classList.add('bad'); U.toast('A note is mandatory on reject'); return; }
   var l = line(c.line); c.st = 'REJECTED'; c.dby = 'PPC · S. Iyer'; c.dat = now(); c.note = n.value.trim();

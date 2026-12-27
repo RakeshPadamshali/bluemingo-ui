@@ -288,6 +288,10 @@ function evalRules(line){
   res.push({code: 'SWP-CHEM', attr: 'Chemistry', mode: 'IGNORE', vals: 'not compared', blocking: false, result: 'SKIPPED'});
   var st = r.status === 'OPEN' && (!d || d.status === 'OPEN');
   add('SWP-STATUS', 'Order status', 'OPEN only', 'to ' + r.status + (d ? ' · from ' + d.status : ' · free batch'), true, st);
+  /* 25-Dec-2026 — one routing per lot (Planning data model section 41, BR-MRT-23): a system rule, not in the swap rules master. A swap moves the whole lot,
+     so it leaves every line it was on and takes the receiving line's MO — the routing may change; a lot that kept another line would need an MO of the
+     receiving line on its routing */
+  add('SYS-ROUTING', 'Routing', 'one routing per lot (system rule)', 'whole lot — leaves ' + (d ? line.from : 'free stock') + ' and takes the MO of ' + line.to + ' whose routing has its next stage', true, true);
   if (fg){
     var cum = 0, li = S.lines.indexOf(line); for (var j = 0; j <= li; j++) cum += S.lines[j].qty;
     add('SWP-QTY', 'Quantity', 'within the balance (over-attach none set)', 'lines so far ' + f1(cum) + ' t vs balance ' + f1(r.bal) + ' t', true, cum <= r.bal + 0.05);

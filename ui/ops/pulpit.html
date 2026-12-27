@@ -433,12 +433,31 @@ function rcHead(t){ return '<div style="font-weight:600;font-size:12.5px;margin:
 function rcStages(list){ return '<table class="g" style="margin-top:6px"><thead><tr><th>Seq</th><th>Operation</th><th>Stage</th><th>Status</th><th>Confirmation · time · decision</th></tr></thead><tbody>'
     + list.map(function(s){
       return '<tr class="' + (s[3] === 'CURRENT' ? 'warn' : s[3] === 'DONE' ? 'ok' : '') + '" data-op="' + s[1] + '"><td>' + s[0] + '</td><td><b>' + s[1] + '</b></td><td>' + s[2] + '</td><td>' + B(s[3], RCST[s[3]]) + '</td><td>' + (s[4] ? esc(s[4]) : '<span class="mut">—</span>') + '</td></tr>'; }).join('') + '</tbody></table>'; }
+/* 25-Dec-2026 — the MO the lot follows (Planning data model section 41): the card reads the MO on the lot and lists its order links; all of a lot's
+   links name MOs on one routing (BR-MRT-23). B041134 is shared with another order line whose MO is on another routing — a routing conflict that PPC
+   resolves on the Order Book; the card only shows it. */
+RC.B041131.links = [['SO-91702 / 30', 47.0, 'SO-91702-30-1-2', 'RTG-132', '']];
+RC.B041105.links = [['SO-91702 / 10', 50.0, 'SO-91702-10-1-1', 'RTG-080', '']];
+RC.B041134 = JSON.parse(JSON.stringify(RC.B041131));
+(function(r){ r.heat = '2627-01134'; r.t = 49.0;
+  r.how = 'Moved to this MO by usage decision UD-2627-0458 — route change RC-2627-0030, applied at once 21-Oct 15:20, onto the alternate routing RTG-132';
+  r.cur = '20 C_BLTYRD · released to BRM1'; r.nxt = '40 BRM1 · Rolling'; r.where = 'waiting for BRM1 at the billet yard';
+  r.links = [['SO-91702 / 30', 43.0, 'SO-91702-30-1-2', 'RTG-132', ''], ['SO-91702 / 10', 6.0, 'SO-91702-10-1-1', 'RTG-080', 'ROUTING CONFLICT']];
+  r.conf = 'The Allocation application pegged 6 t of the lot to SO-91702 / 10 on 22-Oct 10:20, and that line has no MO on RTG-132. PPC resolves it on the Order Book — split the 6 t off as a new lot, or move it whole to an MO of SO-91702 / 10 on RTG-132. Until then the lot follows SO-91702-30-1-2 and its next operation stays 40 BRM1.';
+  r.stages = [[10, 'CCM1', 'Casting', 'DONE', 'PC-5305 · 20-Oct 05:50 · 49.0 t cast, on SO-91702-30-1-1'], [20, 'C_BLTYRD', 'Billet inspection', 'DONE', 'UD-2627-0458 · 21-Oct 15:20 · released to BRM1 — the lot moved to SO-91702-30-1-2'], [40, 'BRM1', 'Rolling', 'NEXT', ''], [50, 'PKL1', 'Pickling', 'PLANNED', ''], [60, 'BAF1', 'Annealing', 'PLANNED', ''], [70, 'BAF1FGYD', 'Final inspection', 'PLANNED', '']];
+  r.moves = [['20-Oct 05:50', '—', 'SO-91702-30-1-1', 49.0, '10 CCM1', 'PLAN', 'the casting indent share of SO-91702 / 30', '—', 'system'], ['21-Oct 15:20', 'SO-91702-30-1-1', 'SO-91702-30-1-2', 49.0, '20 C_BLTYRD', 'USAGE_DECISION', 'UD-2627-0458 · RC-2627-0030', 'surface clean, grinding not required', 'Quality · A. Rao']];
+  r.gates = [['20 C_BLTYRD · billet inspection', 'UD-2627-0458 released the lot to BRM1', 'CLEARED', 'b-done'], ['Before 40 BRM1 (next)', 'no quality gate on this routing', 'NONE', 'b-info'], ['70 BAF1FGYD · final inspection', 'after 60 BAF1 annealing; its usage decision clears the coil for dispatch', 'AHEAD', 'b-draft']];
+  delete r.pending; })(RC.B041134);
+function rcLinks(r){ var ls = r.links || [[r.line, r.t, r.mo, r.routing, '']];
+  return '<div style="font-size:12px;margin-top:4px;max-width:520px" id="rcLinks"><span class="mut">Order links:</span> ' + ls.map(function(x){ return '<b>' + x[0] + '</b> · ' + U.f1(x[1]) + ' t on ' + x[2] + ' (' + x[3] + ')' + (x[4] ? ' ' + B(x[4], 'b-hold') : ''); }).join(' · ')
+    + (ls.length > 1 ? ' <span class="mut">— the lot follows ' + r.mo + ', its oldest link</span>' : '') + '</div>'
+    + (r.conf ? '<div id="rcConf" style="font-size:12px;margin-top:4px;max-width:520px;border-left:3px solid #c62828;padding-left:6px">' + esc(r.conf) + '</div>' : ''); }
 function rcFull(k, r){
   var h = '<div style="display:flex;justify-content:space-between;gap:16px;align-items:flex-start">'
     + '<div><div style="font-size:16px;font-weight:700">' + k + ' <span class="mut">· heat ' + r.heat + ' · ' + U.f1(r.t) + ' t</span></div>'
     + '<div class="mut" style="font-size:12.5px">' + r.grade + ' · PSN ' + r.psn + ' · ' + esc(r.prod) + '</div>'
-    + '<div style="font-size:13px;margin-top:3px">Order line <b>' + r.line + '</b> · ' + esc(r.cust) + '</div></div>'
-    + '<div style="text-align:right;max-width:600px" id="rcMo">' + B('MO ' + r.mo, 'b-info') + ' ' + B(r.routing + (r.kind === 'ALTERNATE' ? ' · alternate of ' + r.base : ' · standard'), r.kind === 'ALTERNATE' ? 'b-clr' : 'b-done')
+    + '<div style="font-size:13px;margin-top:3px">Order line <b>' + r.line + '</b> · ' + esc(r.cust) + '</div>' + rcLinks(r) + '</div>'
+    + '<div style="text-align:right;max-width:600px" id="rcMo"><span class="mut" style="font-size:11.5px">the MO the lot follows</span> ' + B('MO ' + r.mo, 'b-info') + ' ' + B(r.routing + (r.kind === 'ALTERNATE' ? ' · alternate of ' + r.base : ' · standard'), r.kind === 'ALTERNATE' ? 'b-clr' : 'b-done')
     + ' <span class="mut" style="font-size:12px">' + esc(r.rdesc) + ' · ' + r.moqty + ' · ' + r.mostat + (r.parent ? ' · parent ' + r.parent : '') + '</span>'
     + '<div style="font-size:12.5px;margin-top:4px">' + esc(r.how) + '</div><div class="mut" style="font-size:11.5px;margin-top:2px">' + esc(r.other) + '</div></div></div>'
     + '<div style="margin-top:8px">' + B('Current: ' + r.cur, 'b-pend') + ' ' + B('Next: ' + r.nxt, 'b-info') + ' <span class="mut" style="font-size:12px">' + esc(r.where) + '</span></div>';
@@ -460,7 +479,7 @@ function rcShort(x){ var e = x.e, p = x.p;
     + '<div class="mut" style="font-size:12.5px">' + esc(e.grade) + ' · PSN ' + esc(e.psn) + ' · ' + esc(e.sec) + '</div>'
     + '<div style="margin-top:8px">' + B('At: ' + lab(p) + (e.st === 'WAIT' ? ' — in the queue' : ' — ' + e.st), 'b-pend') + ' ' + B('Next: ' + nextName(p), 'b-info') + '</div>'
     + '<div class="pvempty" style="margin-top:8px">The order line, the lot\'s manufacturing order and its routing, the stages done with their confirmations, the lot\'s MO moves and the quality gates come from the planning module; in this prototype they are loaded for the sample lots '
-    + '<span class="lk" onclick="plRouteGo(\'B041131\')">B041131</span> and <span class="lk" onclick="plRouteGo(\'B041105\')">B041105</span>.</div>'; }
+    + '<span class="lk" onclick="plRouteGo(\'B041131\')">B041131</span>, <span class="lk" onclick="plRouteGo(\'B041105\')">B041105</span> and <span class="lk" onclick="plRouteGo(\'B041134\')">B041134</span>.</div>'; }
 function rcCard(k){ k = String(k || '').trim().toUpperCase();
   if (!k) return '<div class="pvempty">Scan or type a lot, heat or bundle.</div>';
   if (RC[k]) return rcFull(k, RC[k]);
@@ -473,7 +492,7 @@ window.plRoute = function(k){ var sel = Object.keys(S.sel).filter(function(id){ 
   U.modal('Material Route card — read-only', '<div class="mdl"><div class="hint">Shown because the route-card switch is set for this operation in the screen configuration (off by default). Scan or type a lot, heat or bundle, or open it on the entry selected in the queue; the card writes nothing.</div>'
     + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input id="rcKey" placeholder="Scan or type a lot, heat or bundle" style="width:260px" onkeydown="if(event.key===\'Enter\')plRouteGo()"/>'
     + '<button class="btn btn-primary btn-sm" id="rcGo" onclick="plRouteGo()"><i class="fa-solid fa-barcode"></i> Show</button><span class="mut" style="font-size:12px">Samples: '
-    + ['B041131', 'B041105', '2627-01131'].concat(sel ? [sel] : []).map(function(v, i){ return '<span class="lk" onclick="plRouteGo(\'' + v + '\')">' + (i === 2 ? 'heat ' : i === 3 ? 'selected ' : '') + v + '</span>'; }).join(' · ') + '</span></div>'
+    + ['B041131', 'B041105', 'B041134', '2627-01131'].concat(sel ? [sel] : []).map(function(v, i){ return '<span class="lk" onclick="plRouteGo(\'' + v + '\')">' + (i === 3 ? 'heat ' : i === 4 ? 'selected ' : '') + v + '</span>'; }).join(' · ') + '</span></div>'
     + '<div id="rcBody"></div></div>', null, null, 'xl');
   var key = k || sel; $('rcKey').value = key; $('rcBody').innerHTML = rcCard(key); };
 window.plRouteGo = function(k){ if (k != null) $('rcKey').value = k; $('rcBody').innerHTML = rcCard($('rcKey').value); };
